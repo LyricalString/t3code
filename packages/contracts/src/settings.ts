@@ -144,6 +144,31 @@ export const DEFAULT_SNOOZE_PRESETS: ReadonlyArray<SnoozePresetSetting> = [
   { kind: "at", day: "monday", time: "09:00" },
 ];
 
+/** Fork customization #3: the phase catalog the thread menu shows. */
+export const ThreadPhaseColor = Schema.Literals(["red", "orange", "blue", "violet", "green"]);
+export type ThreadPhaseColor = typeof ThreadPhaseColor.Type;
+export const ThreadPhaseEntry = Schema.Struct({
+  /** Stored on the thread as the tag `phase:<id>`; the 41-character cap keeps the tag under 64. */
+  id: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,40}$/)),
+  label: TrimmedNonEmptyString.check(Schema.isMaxLength(32)),
+  color: ThreadPhaseColor,
+  icon: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/)),
+});
+export type ThreadPhaseEntry = typeof ThreadPhaseEntry.Type;
+export const MAX_THREAD_PHASES = 12;
+export const ThreadPhaseCatalog = Schema.Array(ThreadPhaseEntry).check(
+  Schema.isMaxLength(MAX_THREAD_PHASES),
+);
+export type ThreadPhaseCatalog = typeof ThreadPhaseCatalog.Type;
+export const DEFAULT_THREAD_PHASE_CATALOG: ReadonlyArray<ThreadPhaseEntry> = [
+  { id: "designing", label: "Designing", color: "green", icon: "palette" },
+  { id: "planning", label: "Planning", color: "violet", icon: "compass" },
+  { id: "implementing", label: "Implementing", color: "blue", icon: "code" },
+  { id: "blocked", label: "Blocked", color: "orange", icon: "octagon-alert" },
+  { id: "urgent", label: "Urgent", color: "red", icon: "flame" },
+];
+const isThreadPhaseEntry = Schema.is(ThreadPhaseEntry);
+
 export const MIN_GLASS_OPACITY = 40;
 export const MAX_GLASS_OPACITY = 100;
 export const GlassOpacity = Schema.Int.check(
@@ -1547,6 +1572,17 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   hideTaggedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
+  /** Fork customization #3: the phase menu catalog. Bad entries drop alone, so a hand edit cannot reset settings. */
+  threadPhaseCatalog: Schema.Array(Schema.Unknown).pipe(
+    Schema.decodeTo(
+      ThreadPhaseCatalog,
+      SchemaTransformation.transform<ThreadPhaseCatalog, ReadonlyArray<unknown>>({
+        decode: (values) => values.filter((value) => isThreadPhaseEntry(value)),
+        encode: (values) => values,
+      }),
+    ),
+    Schema.withDecodingDefault(Effect.succeed(DEFAULT_THREAD_PHASE_CATALOG)),
+  ),
   /** Beta: guest links for this machine's threads. Off refuses new links and pauses existing ones. */
   guestSharingEnabled: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
   /**
@@ -2001,6 +2037,7 @@ export const ServerSettingsPatch = Schema.Struct({
   snoozePresets: Schema.optionalKey(SnoozePresetSettings),
   hiddenThreadTags: Schema.optionalKey(Schema.Array(Schema.String)),
   hideTaggedThreads: Schema.optionalKey(Schema.Boolean),
+  threadPhaseCatalog: Schema.optionalKey(ThreadPhaseCatalog),
   guestSharingEnabled: Schema.optionalKey(Schema.Boolean),
   linkedEnvironmentsEnabled: Schema.optionalKey(Schema.Boolean),
   workflowsEnabled: Schema.optionalKey(Schema.Boolean),

@@ -64,6 +64,7 @@ import {
 } from "lucide-react";
 import {
   memo,
+  createElement,
   Fragment,
   useRef,
   useState,
@@ -80,6 +81,9 @@ import type { MessageResolver } from "../../i18n/messages";
 import { useRightPanelStore } from "../../rightPanelStore";
 import { useOpenPrLink } from "../../lib/openPullRequestLink";
 import { threadColorBarClassName } from "../../threadColors";
+import { findThreadPhaseEntry, readThreadPhaseId, resolvePhaseIcon } from "../../threadPhases";
+import { DEFAULT_THREAD_PHASE_CATALOG } from "@t3tools/contracts/settings";
+import { serverEnvironment } from "../../state/server";
 import { useUiStateStore } from "../../uiStateStore";
 import { useThreadSelectionStore } from "../../threadSelectionStore";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -830,7 +834,16 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
   };
   const isRegeneratingTitle = thread.titleRegeneration != null;
   const localLastVisitedAt = useUiStateStore((state) => state.threadLastVisitedAtById[threadKey]);
-  const threadColor = useUiStateStore((state) => state.threadColorById[threadKey]) ?? null;
+  // Fork customization #3: the phase tag on the shell, shown through the environment's catalog.
+  const threadPhaseId = readThreadPhaseId(thread.source.tags);
+  const phaseCatalog = useAtomValue(
+    serverEnvironment.settingsValueAtom(thread.environmentId),
+    (settings) => settings?.threadPhaseCatalog,
+  );
+  const phaseEntry = findThreadPhaseEntry(
+    phaseCatalog ?? DEFAULT_THREAD_PHASE_CATALOG,
+    threadPhaseId,
+  );
   const lastVisitedAt = resolveThreadLastVisitedAt(thread.lastVisitedAt, localLastVisitedAt);
   const isSelected = useThreadSelectionStore((state) => state.selectedThreadKeys.has(threadKey));
   const openPrLink = useOpenPrLink();
@@ -1156,7 +1169,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     isFileDragOver && !props.isActive && !isSelected && "bg-sidebar-row-hover",
     props.sortable?.isDragging &&
       "bg-sidebar bg-linear-to-b from-sidebar-row-active to-sidebar-row-active text-sidebar-foreground opacity-100 shadow-lg",
-    threadColorBarClassName(threadColor),
+    threadColorBarClassName(phaseEntry?.color ?? null),
   );
   const sortable = props.sortable;
   const sortableRootProps = sortable
@@ -1211,6 +1224,27 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
     (["top", "middle", "bottom"] as const).some((line) =>
       props.layout[line].some((token) => token.id === "title" && token.form === "wrap"),
     );
+  // Fork customization #3: the phase rides the title so every layout line showing the title shows
+  // the phase; the tooltip carries the catalog label, which is the user's own text.
+  const phaseGlyph =
+    phaseEntry === null ? null : (
+      <SharedTooltipTrigger
+        render={
+          <span
+            role="img"
+            aria-label={phaseEntry.label}
+            className="me-1.5 inline-flex shrink-0 items-center align-[-2px]"
+          />
+        }
+        side="top"
+        label={phaseEntry.label}
+      >
+        {createElement(resolvePhaseIcon(phaseEntry.icon), {
+          "aria-hidden": true,
+          className: "size-3.5 text-icon-muted",
+        })}
+      </SharedTooltipTrigger>
+    );
   const title = isRenaming ? (
     <ThreadRenameInput
       title={renamingTitle}
@@ -1249,6 +1283,7 @@ export const SidebarThreadRow = memo(function SidebarThreadRow(props: SidebarThr
       )}
       dir={textDirection(thread.title)}
     >
+      {phaseGlyph}
       {thread.title}
       {isRegeneratingTitle ? (
         <ActivityShimmerOverlay className="truncate">{thread.title}</ActivityShimmerOverlay>

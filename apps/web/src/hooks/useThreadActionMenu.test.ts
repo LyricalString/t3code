@@ -20,6 +20,8 @@ function deferred<T>() {
 const state = vi.hoisted(() => ({
   granted: new Set<string>(),
   effects: [] as string[],
+  phaseTags: [] as string[],
+  phaseCalls: [] as string[],
   latestRun: null as { readonly status: string; readonly completedAt: string | null } | null,
   completed: deferred<void>(),
   show: vi.fn<
@@ -61,8 +63,24 @@ vi.mock("../state/entities", () => ({
     lineage: { relationshipToParent: null },
     runtime: null,
     latestRun: state.latestRun,
+    source: { tags: state.phaseTags },
   }),
   useProjects: () => [{ id: "project", environmentId: "secondary" }],
+}));
+vi.mock("../state/threadPhase", () => ({
+  readThreadPhaseCatalog: () => [
+    { id: "planning", label: "Planning", color: "violet", icon: "compass" },
+    { id: "implementing", label: "Implementing", color: "blue", icon: "code" },
+  ],
+  setThreadPhase: async (
+    threadRef: { threadId: string },
+    _fromId: string | null,
+    toId: string | null,
+  ) => {
+    state.phaseCalls.push(`${threadRef.threadId}->${toId ?? "clear"}`);
+    state.completed.resolve();
+    return AsyncResult.success({ sequence: 1 });
+  },
 }));
 vi.mock("../state/threadWorkspace", () => ({
   openThreadWorkspaceDialog: () => recordEffect("move-workspace"),
@@ -98,20 +116,6 @@ vi.mock("@t3tools/client-runtime/state/project-grouping", () => ({
 }));
 vi.mock("../sidebarProjectGrouping", () => ({
   buildPhysicalToLogicalProjectKeyMap: () => new Map(),
-}));
-vi.mock("../uiStateStore", () => ({
-  useUiStateStore: Object.assign(
-    (select: (store: unknown) => unknown) =>
-      select({
-        markThreadUnread: () => recordEffect("mark-unread"),
-      }),
-    {
-      getState: () => ({
-        threadColorById: {},
-        setThreadColor: (_key: string, color: string | null) => recordEffect(`color:${color}`),
-      }),
-    },
-  ),
 }));
 vi.mock("../components/ui/toast", () => ({
   stackedThreadToast: (toast: unknown) => toast,
@@ -180,6 +184,8 @@ const createMenu = (options: { readonly onFind?: (threadRef: typeof target) => v
 beforeEach(() => {
   state.granted = new Set(["primary"]);
   state.effects = [];
+  state.phaseTags = [];
+  state.phaseCalls = [];
   state.latestRun = null;
   state.completed = deferred<void>();
   state.show.mockReset().mockResolvedValue(null);
@@ -219,11 +225,29 @@ describe("thread menu permissions", () => {
     expect(onFind).toHaveBeenCalledExactlyOnceWith(target);
   });
 
-  it("writes a row label without the operate scope, since it is this machine's own view", async () => {
-    state.show.mockResolvedValue("color:red");
+  it("does not write a phase tag without the operate scope", async () => {
+    state.show.mockResolvedValue("phase:planning");
     createMenu().openMenu(position);
     await state.completed.promise;
-    expect(state.effects).toEqual(["color:red"]);
+    expect(state.phaseCalls).toEqual([]);
+  });
+
+  it("swaps the phase tag once the scope allows it", async () => {
+    state.granted.add("secondary");
+    state.phaseTags = ["phase:implementing"];
+    state.show.mockResolvedValue("phase:planning");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.phaseCalls).toEqual(["thread->planning"]);
+  });
+
+  it("clears the phase tag when asked to", async () => {
+    state.granted.add("secondary");
+    state.phaseTags = ["phase:implementing"];
+    state.show.mockResolvedValue("phase-clear");
+    createMenu().openMenu(position);
+    await state.completed.promise;
+    expect(state.phaseCalls).toEqual(["thread->clear"]);
   });
 });
 

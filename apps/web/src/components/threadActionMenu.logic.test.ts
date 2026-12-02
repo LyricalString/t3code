@@ -1,3 +1,4 @@
+import { DEFAULT_THREAD_PHASE_CATALOG } from "@t3tools/contracts/settings";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
@@ -11,7 +12,8 @@ const baseState: ThreadActionMenuState = {
   branch: null,
   projectFilter: null,
   isPinned: false,
-  threadColor: null,
+  threadPhaseId: null,
+  phaseCatalog: DEFAULT_THREAD_PHASE_CATALOG,
   isSettled: false,
   autoSettleEnabled: true,
   isSnoozed: false,
@@ -45,6 +47,7 @@ describe("buildThreadActionMenuItems", () => {
       const expected = reversed
         ? [
             "unpin",
+            "phase",
             "unsettle",
             "unsnooze",
             "rename",
@@ -55,6 +58,7 @@ describe("buildThreadActionMenuItems", () => {
           ]
         : [
             "pin",
+            "phase",
             "settle",
             "snooze",
             "rename",
@@ -64,10 +68,11 @@ describe("buildThreadActionMenuItems", () => {
             "delete",
           ];
       expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(expected);
-      expect(
-        items.find((item) => item.id === "snooze")?.children?.every((child) => child.disabled) ??
-          true,
-      ).toBe(true);
+      for (const id of ["snooze", "phase"]) {
+        expect(
+          items.find((item) => item.id === id)?.children?.every((child) => child.disabled) ?? true,
+        ).toBe(true);
+      }
     },
   );
 
@@ -96,24 +101,43 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
   });
 
-  it("marks exactly one Color submenu entry, matching this machine's label", () => {
-    const checkedOf = (threadColor: ThreadActionMenuState["threadColor"]) =>
+  it("marks exactly one Phase submenu entry, matching the thread's phase tag", () => {
+    const checkedOf = (threadPhaseId: string | null) =>
       (
-        buildThreadActionMenuItems({ ...baseState, threadColor }).find(
-          (item) => item.id === "color",
+        buildThreadActionMenuItems({ ...baseState, threadPhaseId }).find(
+          (item) => item.id === "phase",
         )?.children ?? []
       )
         .filter((child) => child.checked)
         .map((child) => child.id);
 
-    expect(checkedOf(null)).toEqual(["color:none"]);
-    expect(checkedOf("orange")).toEqual(["color:orange"]);
+    expect(checkedOf(null)).toEqual(["phase-clear"]);
+    expect(checkedOf("blocked")).toEqual(["phase:blocked"]);
+    expect(checkedOf("retired-id")).toEqual([]);
   });
 
-  it("never asks the operate scope to change a row label", () => {
-    expect(threadActionRequiresOperate("color")).toBe(false);
-    expect(threadActionRequiresOperate("color:red")).toBe(false);
-    expect(threadActionRequiresOperate("color:none")).toBe(false);
+  it("builds the Phase submenu from the catalog, in catalog order", () => {
+    const items = buildThreadActionMenuItems({
+      ...baseState,
+      phaseCatalog: [
+        { id: "review", label: "In review", color: "red", icon: "flame" },
+        { id: "done", label: "Done", color: "green", icon: "circle-check" },
+      ],
+    });
+    const children = items.find((item) => item.id === "phase")?.children ?? [];
+    expect(children.map((child) => child.id)).toEqual([
+      "phase:review",
+      "phase:done",
+      "phase-clear",
+    ]);
+    expect(children[0]).toMatchObject({ label: "In review", icon: "flame" });
+    expect(items.find((item) => item.id === "phase")).toMatchObject({ separatorBefore: true });
+  });
+
+  it("asks the operate scope for every phase action", () => {
+    expect(threadActionRequiresOperate("phase")).toBe(true);
+    expect(threadActionRequiresOperate("phase:urgent")).toBe(true);
+    expect(threadActionRequiresOperate("phase-clear")).toBe(true);
     expect(threadActionRequiresOperate("pin")).toBe(true);
   });
 });
