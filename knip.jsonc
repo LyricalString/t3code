@@ -111,9 +111,6 @@
       // reports an entire component module when nothing imports it.
       "ignoreIssues": {
         "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"],
-        // The fork's thread-color storage and its now-unconsumed menu helper belong to the
-        // color-to-phase migration thread, not to the phase-menu change that stopped using them.
-        "src/threadColors.ts": ["exports"],
       },
     },
     "apps/marketing": {
