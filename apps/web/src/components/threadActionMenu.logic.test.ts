@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadActionMenuItems, type ThreadActionMenuState } from "./threadActionMenu.logic";
+import {
+  buildThreadActionMenuItems,
+  threadActionRequiresOperate,
+  type ThreadActionMenuState,
+} from "./threadActionMenu.logic";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
   projectFilter: null,
   isPinned: false,
+  threadColor: null,
   isSettled: false,
   autoSettleEnabled: true,
   isSnoozed: false,
@@ -89,5 +94,26 @@ describe("buildThreadActionMenuItems", () => {
   it("disables only rename where no inline title editor exists", () => {
     const items = buildThreadActionMenuItems({ ...baseState, canRename: false });
     expect(items.filter((item) => item.disabled).map((item) => item.id)).toEqual(["rename"]);
+  });
+
+  it("marks exactly one Color submenu entry, matching this machine's label", () => {
+    const checkedOf = (threadColor: ThreadActionMenuState["threadColor"]) =>
+      (
+        buildThreadActionMenuItems({ ...baseState, threadColor }).find(
+          (item) => item.id === "color",
+        )?.children ?? []
+      )
+        .filter((child) => child.checked)
+        .map((child) => child.id);
+
+    expect(checkedOf(null)).toEqual(["color:none"]);
+    expect(checkedOf("orange")).toEqual(["color:orange"]);
+  });
+
+  it("never asks the operate scope to change a row label", () => {
+    expect(threadActionRequiresOperate("color")).toBe(false);
+    expect(threadActionRequiresOperate("color:red")).toBe(false);
+    expect(threadActionRequiresOperate("color:none")).toBe(false);
+    expect(threadActionRequiresOperate("pin")).toBe(true);
   });
 });

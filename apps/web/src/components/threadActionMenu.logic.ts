@@ -3,6 +3,7 @@ import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled"
 import { msg } from "gt-react";
 
 import { m, type MessageResolver } from "../i18n/messages";
+import type { ThreadColorId } from "../threadColors";
 
 export type ThreadActionMenuId =
   | "find"
@@ -23,6 +24,8 @@ export type ThreadActionMenuId =
   | "rename"
   | "regenerate-title"
   | "mark-unread"
+  | "color"
+  | `color:${string}`
   | "share-guest"
   | "move-workspace"
   | "continue-elsewhere"
@@ -108,6 +111,8 @@ export interface ThreadActionMenuState {
     readonly isActive: boolean;
   } | null;
   readonly isPinned: boolean;
+  /** Fork customization #2: this machine's label for the thread, or null for none. */
+  readonly threadColor: ThreadColorId | null;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
   readonly isSnoozed: boolean;
@@ -136,6 +141,11 @@ export interface ThreadActionMenuState {
 
 /** Local navigation, read markers, and copying remain available to read-only clients. */
 export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean {
+  // A label is this machine's view state, not a change to the thread, so a read-only connection can
+  // still set one.
+  if (action === "color" || action.startsWith("color:")) {
+    return false;
+  }
   return ![
     "find",
     "new-thread-on-branch",
@@ -194,6 +204,44 @@ export function buildThreadActionMenuItems(
             : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
         ]
       : []),
+    {
+      id: "color" as const,
+      label: resolve(msg({ context: "noun, a color label for this thread" })`Color`),
+      icon: "palette",
+      separatorBefore: true,
+      children: [
+        {
+          id: "color:red" as const,
+          label: resolve(msg("Red")),
+          checked: state.threadColor === "red",
+        },
+        {
+          id: "color:orange" as const,
+          label: resolve(msg("Orange")),
+          checked: state.threadColor === "orange",
+        },
+        {
+          id: "color:blue" as const,
+          label: resolve(msg("Blue")),
+          checked: state.threadColor === "blue",
+        },
+        {
+          id: "color:violet" as const,
+          label: resolve(msg("Violet")),
+          checked: state.threadColor === "violet",
+        },
+        {
+          id: "color:green" as const,
+          label: resolve(msg("Green")),
+          checked: state.threadColor === "green",
+        },
+        {
+          id: "color:none" as const,
+          label: resolve(msg("None")),
+          checked: state.threadColor === null,
+        },
+      ],
+    },
     ...(state.supports.settlement
       ? [
           state.isSettled
