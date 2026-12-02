@@ -16,7 +16,9 @@ const decodePhaseSlug = Schema.decodeEffect(ThreadPhaseSlug);
 export const phaseTagName = (slug: ThreadPhaseSlug) =>
   `${THREAD_PHASE_TAG_PREFIX}${slug}` as `${typeof THREAD_PHASE_TAG_PREFIX}${string}`;
 
-export const isPhaseTag = (tag: string) => tag.startsWith(THREAD_PHASE_TAG_PREFIX);
+/** Case-insensitive on purpose: ThreadTag imposes no charset (contracts threadTags.ts:8-12,
+ *  measured 2026-12-02), so a `Phase:x` tag could exist and must not evade phase cleanup. */
+export const isPhaseTag = (tag: string) => tag.toLowerCase().startsWith(THREAD_PHASE_TAG_PREFIX);
 
 /** Parses the shared `slug | none` grammar; `null` means "clear". */
 export const parseThreadPhaseArgument = (
