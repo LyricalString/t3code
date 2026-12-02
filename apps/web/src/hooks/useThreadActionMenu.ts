@@ -33,8 +33,8 @@ import {
   type ThreadActionMenuId,
 } from "../components/threadActionMenu.logic";
 import { titleRegenerationToast } from "../components/threadTitleRegenerationToast";
-import { threadColorFromMenuId } from "../threadColors";
-import { useUiStateStore } from "../uiStateStore";
+import { readThreadPhaseId, threadPhaseFromMenuId } from "../threadPhases";
+import { readThreadPhaseCatalog, setThreadPhase } from "../state/threadPhase";
 import { stackedThreadToast, toastManager } from "../components/ui/toast";
 import { copyThreadReference } from "../lib/copyThreadReference";
 import { m } from "../i18n/messages";
@@ -147,6 +147,7 @@ export function useThreadActionMenu(input: {
     const isRegeneratingTitle = thread.titleRegeneration != null;
     const snoozePresets = resolveSnoozePresets(now, timestampFormat, threadRef.environmentId);
     const groups = joinableGroups([thread]);
+    const threadPhaseId = readThreadPhaseId(thread.source.tags);
     const items = buildThreadActionMenuItems({
       canOperate: readEnvironmentScope(threadRef.environmentId, AuthOrchestrationOperateScope),
       canTriage: threadTriagePermitted(threadRef.environmentId),
@@ -156,7 +157,8 @@ export function useThreadActionMenu(input: {
       branch: thread.branch ?? null,
       projectFilter: null,
       isPinned: thread.pinnedAt != null,
-      threadColor: useUiStateStore.getState().threadColorById[scopedThreadKey(threadRef)] ?? null,
+      threadPhaseId,
+      phaseCatalog: readThreadPhaseCatalog(threadRef.environmentId),
       isSettled: supports.settlement && thread.settledOverride === "settled",
       autoSettleEnabled: thread.autoSettleDisabledAt == null,
       isSnoozed: supports.snooze && effectiveSnoozed(thread, { now: now.toISOString() }),
@@ -188,11 +190,6 @@ export function useThreadActionMenu(input: {
           m(msg("Thread action unavailable")),
           new Error(m(msg("This connection cannot change threads."))),
         );
-        return;
-      }
-      const pickedColor = threadColorFromMenuId(action);
-      if (pickedColor !== undefined) {
-        useUiStateStore.getState().setThreadColor(scopedThreadKey(threadRef), pickedColor);
         return;
       }
       if (action.startsWith("snooze:")) {
@@ -227,6 +224,13 @@ export function useThreadActionMenu(input: {
           failureToast(title, squashAtomCommandFailure(result));
         }
       };
+      const pickedPhase = threadPhaseFromMenuId(action);
+      if (pickedPhase !== undefined) {
+        await reportFailure(m(msg("Failed to set thread phase")), () =>
+          setThreadPhase(threadRef, threadPhaseId, pickedPhase),
+        );
+        return;
+      }
       switch (action) {
         case "group":
           openThreadGroupDialog({ kind: "add", threads: [thread] });

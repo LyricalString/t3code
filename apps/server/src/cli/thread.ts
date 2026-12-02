@@ -32,11 +32,8 @@ import { Argument, Command, Flag, GlobalFlag } from "effect/cli";
 import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import { mcpToolSession, type McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
-<<<<<<< HEAD
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
-=======
 import { parseThreadPhaseArgument, ThreadPhaseSlug } from "../mcp/ThreadPhase.ts";
->>>>>>> d4e13ca066 (feat(mcp): t3_thread_phase — a thread phase as a reserved phase:<slug> tag (#3 M1))
 import { expandHomePath } from "../os-jank.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";

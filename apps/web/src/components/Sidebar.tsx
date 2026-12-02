@@ -133,7 +133,8 @@ import {
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
-import { threadColorFromMenuId } from "../threadColors";
+import { readThreadPhaseId, threadPhaseFromMenuId } from "../threadPhases";
+import { readThreadPhaseCatalog, setThreadPhase } from "../state/threadPhase";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
@@ -3108,8 +3109,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                     }
                   : null,
               isPinned,
-              threadColor:
-                useUiStateStore.getState().threadColorById[threadShellKey(thread)] ?? null,
+              threadPhaseId: readThreadPhaseId(thread.source.tags),
+              phaseCatalog: readThreadPhaseCatalog(thread.environmentId),
               isSettled,
               autoSettleEnabled: thread.autoSettleDisabledAt == null,
               isSnoozed,
@@ -3148,9 +3149,24 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value))
         )
           return;
-        const pickedColor = threadColorFromMenuId(clicked.value);
-        if (pickedColor !== undefined) {
-          useUiStateStore.getState().setThreadColor(threadShellKey(thread), pickedColor);
+        const pickedPhase = threadPhaseFromMenuId(clicked.value);
+        if (pickedPhase !== undefined) {
+          const phaseResult = await setThreadPhase(
+            threadRef,
+            readThreadPhaseId(thread.source.tags),
+            pickedPhase,
+          );
+          if (phaseResult._tag === "Failure" && !isAtomCommandInterrupted(phaseResult)) {
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: m(msg("Failed to set thread phase")),
+                description:
+                  thrownErrorMessage(squashAtomCommandFailure(phaseResult), m) ??
+                  m(msg("An error occurred.")),
+              }),
+            );
+          }
           return;
         }
         if (clicked.value?.startsWith("snooze:")) {
