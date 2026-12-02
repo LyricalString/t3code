@@ -55,7 +55,7 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import { makeProviderFailure, PROVIDER_RETRY_BUDGET_MS } from "@t3tools/provider-core/server/failure";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
@@ -8263,7 +8263,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         F.result({ result: "Opened GitHub." }),
       ]);
       yield* h.awaitTerminal(1);
-      yield* TestClock.adjust("10 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
       assert.lengthOf(h.harness.terminals(), 1);
       assert.equal(h.harness.terminals()[0]?.status, "completed");
     }).pipe(Effect.provide(layerAdapterTest)),
@@ -8291,9 +8291,9 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           "turn_item.updated",
           (e) => e.turnItem.type === "error" && e.turnItem.status === "running",
         );
-        yield* TestClock.adjust("9 minutes");
+        yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS - 60_000);
         assert.isEmpty(h.harness.terminals());
-        yield* TestClock.adjust("1 minute");
+        yield* TestClock.adjust(60_000);
         yield* Deferred.await(interruptSent);
         if (response === "late-retry") {
           yield* h.claude.emitAndWait(
@@ -8331,7 +8331,7 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
         yield* TestClock.adjust("1 minute");
         assert.isEmpty(h.harness.terminals());
       }
-      yield* TestClock.adjust("9 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
       const terminal = yield* h.awaitTerminal(1);
       assert.equal(terminal.status, "failed");
       if (terminal.status === "failed") assert.equal(terminal.retry?.attempt, 12);

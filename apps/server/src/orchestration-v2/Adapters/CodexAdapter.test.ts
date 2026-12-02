@@ -2,6 +2,7 @@ import * as Path from "effect/Path";
 import * as CodexSampleUsage from "../../usage/CodexSampleUsage.ts";
 import { ServerConfig } from "../../config.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { PROVIDER_RETRY_BUDGET_MS } from "@t3tools/provider-core/server/failure";
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
 import { recordCodexSteers } from "./CodexSteerReceipts.ts";
 import {
@@ -4597,9 +4598,9 @@ describe("CodexAdapter retries, failure classification, reasoning & media", () =
         (e) => e.turnItem.type === "error",
       );
       assert.equal(retry.rateLimited, true);
-      yield* TestClock.adjust("9 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS - 60_000);
       assert.isEmpty(harness.terminals());
-      yield* TestClock.adjust("1 minute");
+      yield* TestClock.adjust(60_000);
       const terminal = yield* turn.awaitTerminal();
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
