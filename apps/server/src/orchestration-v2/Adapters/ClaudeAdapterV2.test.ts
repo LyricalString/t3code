@@ -106,7 +106,7 @@ import { resolveProviderCatalog } from "../../provider/ModelManifest.ts";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import { makeProviderFailure, PROVIDER_RETRY_BUDGET_MS } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderInstallationGate from "../../provider/ProviderInstallationGate.ts";
@@ -10953,7 +10953,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
       yield* harness.awaitTerminal(1);
       // A recovered retry must not fire its budget later.
-      yield* TestClock.adjust("10 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
       assert.lengthOf(harness.terminalEvents(), 1);
       assert.equal(harness.terminalEvents()[0]?.status, "completed");
     }).pipe(
@@ -11066,9 +11066,10 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           ),
         );
       }
-      yield* TestClock.adjust("9 minutes");
+      // A minute short of the budget, then past it.
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS - 60_000);
       assert.lengthOf(harness.terminalEvents(), 0);
-      yield* TestClock.adjust("1 minute");
+      yield* TestClock.adjust(60_000);
       yield* Deferred.await(interruptSent);
       if (response === "late-retry") {
         // An attempt that lands while the CLI has not confirmed the stop.
@@ -11152,7 +11153,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         assert.lengthOf(harness.terminalEvents(), 0, "an actively retrying turn hit the budget");
       }
       // Silence after the last attempt still fails the turn.
-      yield* TestClock.adjust("9 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
       const terminal = yield* Queue.take(harness.terminalReceipts);
       assert.equal(terminal.status, "failed");
       if (terminal.status !== "failed") return;
