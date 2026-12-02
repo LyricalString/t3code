@@ -14,11 +14,12 @@ have resumed by itself.
 
 ## Customizations
 
-| #   | Change                                                                                                      | Files                                                                |
-| --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                  | `packages/provider-core/src/server/failure.ts`                       |
-| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
-| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu                               | `apps/web/src/threadColors.ts` + 6 files, 11 catalogs                |
+| #   | Change                                                                                                                                                                                              | Files                                                                |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                                                          | `packages/provider-core/src/server/failure.ts`                       |
+| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                                                         | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
+| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu                                                                                                                       | `apps/web/src/threadColors.ts` + 6 files, 11 catalogs                |
+| 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built 2026-12-02, see §#3; not yet merged when this line landed) | §#3                                                                  |
 
 Measured 2026-12-02: a Qwen run died at 22 of 299 Claude Code retries, about 10
 minutes in, while the spot box was being reprovisioned.
@@ -107,6 +108,36 @@ word). Do not run `gt generate` and commit the result: it rewrites all 11 catalo
 diffs 3,000 lines for six words. Hand-add the keys in the repo's compact style instead —
 `pnpm i18n:check` compares catalogs by content, not formatting, and passes either way (measured).
 Strings live only under `apps/web`, so mobile and desktop catalogs are untouched.
+
+## #3 — thread phases (planned 2026-12-02; build in flight)
+
+A phase per conversation (defaults: designing / planning / implementing / blocked / urgent,
+user-editable label + color + Lucide icon), painted as the #2 bar (color from the catalog) plus a
+real row icon, settable from the row menu, the `t3` CLI and by agents over MCP.
+
+**Phase is a tag, not a field.** The command `thread.tag.set` → event `thread.tags-updated` →
+projection → shell DTO already exists upstream end-to-end with no product dispatch site — a
+2026-12-02 refuter pass verified clients may send it (in the dispatch union, method-level Operate
+authz, no per-command policy gate) and that the sidebar already receives `tags`. A dedicated field
+would touch ~20 sites across contracts/Orchestrator/ProjectionStore and conflict on every rebase.
+Reserved prefix `phase:`; slug ≤58 chars because `ThreadTag` caps at 64 (`threadTags.ts:7`) and
+the prefix costs 6. A phase _change_ is two commands (clear old, set new) — same non-atomic class
+as upstream pin; success is the SET's stored event.
+
+**The catalog is a server setting** (`threadPhaseCatalog`, pattern `hiddenThreadTags`: read schema
+_and_ patch struct in `contracts/src/settings.ts`, lenient default — no migration, syncs to every
+client; mobile ignores the feature). Writes are Operate-gated: unlike #2's local colors, phase
+menu items return true from `threadActionRequiresOperate`, so read-only connections see them
+disabled — #2's `color*` exemption is deleted, not mirrored. Dispatch rides the existing
+`v2.dispatchCommand` atom, which deliberately stays out of `CLIENT_GUARDED_RPC_SCOPES`.
+
+**The row icon is tier 3** — a real Lucide element in the row's title line, knowingly paying the
+rebase tax in `SidebarThreadRow.tsx` that #2 avoided by painting with classes only. The #2 bar
+stays, its color derived from the catalog.
+
+**Migration** retires #2: each stored hue dispatches one tag and is deleted from localStorage only
+after that thread's stored event confirms (offline entries survive and retry). Plan-refute verdict:
+holds-with-caveats @ 23d6d9a4; the board (Kanvas `t3-phases`) keeps the verdict log.
 
 ## Syncing with upstream
 
