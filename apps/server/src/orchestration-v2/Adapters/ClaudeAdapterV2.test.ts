@@ -121,6 +121,7 @@ import type * as ProviderContinuationRequests from "@t3tools/provider-core/serve
 import {
   makeProviderFailure,
   PROVIDER_RETRY_BUDGET_MS,
+  PROVIDER_SILENCE_BUDGET_MS,
 } from "@t3tools/provider-core/server/failure";
 import * as ClaudeAdapterV2 from "./ClaudeAdapterV2.ts";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
@@ -18764,6 +18765,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
   it.effect("releases the silence watch once Claude answers each request", () =>
     Effect.gen(function* () {
       // Counts pending sleeps of the silence budget: each one holds the whole turn context.
+      // It watches the silence budget, not the retry budget: the two are separate timers.
       const clock = yield* Clock.Clock;
       let pendingWatches = 0;
       const countingClock: Clock.Clock = {
@@ -18774,7 +18776,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         monotonicTimeNanosUnsafe: () => clock.monotonicTimeNanosUnsafe(),
         monotonicTimeNanos: clock.monotonicTimeNanos,
         sleep: (duration) =>
-          Duration.toMillis(duration) === PROVIDER_RETRY_BUDGET_MS
+          Duration.toMillis(duration) === PROVIDER_SILENCE_BUDGET_MS
             ? Effect.suspend(() => {
                 pendingWatches += 1;
                 return clock.sleep(duration);
