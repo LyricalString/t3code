@@ -1877,13 +1877,14 @@ it.effect("t3_thread_phase none removes phase tags and leaves others alone", () 
     expect(result.structuredContent).toEqual({ phase: null });
     expect(dispatched.map((command) => [command.tag, command.tagged])).toEqual([
       ["phase:planning", false],
+      ["Phase:Ghost", false],
     ]);
   }).pipe(
     Effect.provide(
       layerThreadToolkit.pipe(
         Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
         Layer.provide(NodeCrypto.layer),
-        Layer.provide(layerPhaseThreads(["phase:planning", "keep"], dispatched)),
+        Layer.provide(layerPhaseThreads(["phase:planning", "Phase:Ghost", "keep"], dispatched)),
       ),
     ),
   );
