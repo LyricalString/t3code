@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   }>,
   outcomes: [] as Array<{ _tag: string; value?: unknown; cause?: unknown }>,
   settings: undefined as { threadPhaseCatalog?: unknown } | undefined,
+  holdNext: false,
+  release: undefined as undefined | (() => void),
 }));
 
 // The real setThreadPhase rides these, exactly as apps/web/src/state/threadPhase.test.ts pins them.
@@ -32,9 +34,17 @@ vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
       tag: request.input.tag,
       tagged: request.input.tagged,
     });
-    return (
-      state.outcomes[state.dispatches.length - 1] ?? { _tag: "Success", value: { sequence: 0 } }
-    );
+    const outcome = state.outcomes[state.dispatches.length - 1] ?? {
+      _tag: "Success",
+      value: { sequence: 0 },
+    };
+    if (state.holdNext) {
+      state.holdNext = false;
+      await new Promise<void>((resolve) => {
+        state.release = resolve;
+      });
+    }
+    return outcome;
   }) as never,
 }));
 vi.mock(
@@ -147,6 +157,8 @@ beforeEach(() => {
   state.dispatches.length = 0;
   state.outcomes.length = 0;
   state.settings = undefined;
+  state.holdNext = false;
+  state.release = undefined;
 });
 
 afterEach(() => {
@@ -196,20 +208,25 @@ describe("startThreadHuePhaseMigration", () => {
     const retained = keyIn(environmentId, "thread-retained");
     seedPending({ [retained]: "blue" });
     state.outcomes = [failure];
+    // Diff-refute pass (2026-12-02): the first version raced the settlement chain's microtask
+    // ticks and held only by tick arithmetic. A held outcome makes the skip a fact about the
+    // in-flight guard, provable while the attempt is demonstrably unsettled.
+    state.holdNext = true;
     using migration = startMigration();
 
     migration.setShells([makeShell(environmentId, "thread-retained")]);
     await vi.waitFor(() => expect(state.dispatches).toHaveLength(1));
     expect(readPending()).toEqual({ [retained]: "blue" });
 
-    // A connect while the failed attempt is still settling holds the entry back.
+    // A connect while the first attempt is provably unsettled must not re-dispatch it.
     migration.setShells([
       makeShell(environmentId, "thread-retained"),
       makeShell(environmentId, "thread-unrelated"),
     ]);
     expect(state.dispatches).toHaveLength(1);
 
-    // Later connects keep re-pushing the shell until the entry lands.
+    // Once it settles as a failure, later connects keep re-pushing the shell until it lands.
+    state.release!();
     await vi.waitFor(() => {
       migration.setShells([
         makeShell(environmentId, "thread-retained"),
