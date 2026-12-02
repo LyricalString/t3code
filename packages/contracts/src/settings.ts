@@ -1572,7 +1572,11 @@ export const ServerSettings = Schema.Struct({
     Schema.withDecodingDefault(Effect.succeed([])),
   ),
   hideTaggedThreads: Schema.Boolean.pipe(Schema.withDecodingDefault(Effect.succeed(false))),
-  /** Fork customization #3: the phase menu catalog. Bad entries drop alone, so a hand edit cannot reset settings. */
+  /**
+   * Fork customization #3: the phase menu catalog. One bad entry drops alone, but a value of the
+   * wrong type or a catalog over MAX_THREAD_PHASES rejects the whole settings object, which the
+   * server then starts over from defaults — hand-edit with care (pinned in settings.test.ts).
+   */
   threadPhaseCatalog: Schema.Array(Schema.Unknown).pipe(
     Schema.decodeTo(
       ThreadPhaseCatalog,
