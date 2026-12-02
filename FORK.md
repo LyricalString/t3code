@@ -14,12 +14,12 @@ have resumed by itself.
 
 ## Customizations
 
-| #   | Change                                                                                                                                                                                              | Files                                                                |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                                                          | `packages/provider-core/src/server/failure.ts`                       |
-| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                                                         | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
-| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu                                                                                                                       | `apps/web/src/threadColors.ts` + 6 files, 11 catalogs                |
-| 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built 2026-12-02, see §#3; not yet merged when this line landed) | §#3                                                                  |
+| #   | Change                                                                                                                                                                   | Files                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                               | `packages/provider-core/src/server/failure.ts`                       |
+| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                              | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
+| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu (retired 2026-12-02 by #3's migration; the row bar survives, fed by the phase catalog)     | `apps/web/src/threadColors.ts`                                       |
+| 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built and merged 2026-12-02, see §#3) | §#3                                                                  |
 
 Measured 2026-12-02: a Qwen run died at 22 of 299 Claude Code retries, about 10
 minutes in, while the spot box was being reprovisioned.
@@ -109,7 +109,7 @@ diffs 3,000 lines for six words. Hand-add the keys in the repo's compact style i
 `pnpm i18n:check` compares catalogs by content, not formatting, and passes either way (measured).
 Strings live only under `apps/web`, so mobile and desktop catalogs are untouched.
 
-## #3 — thread phases (planned 2026-12-02; build in flight)
+## #3 — thread phases (built 2026-12-02)
 
 A phase per conversation (defaults: designing / planning / implementing / blocked / urgent,
 user-editable label + color + Lucide icon), painted as the #2 bar (color from the catalog) plus a
@@ -135,9 +135,15 @@ disabled — #2's `color*` exemption is deleted, not mirrored. Dispatch rides th
 rebase tax in `SidebarThreadRow.tsx` that #2 avoided by painting with classes only. The #2 bar
 stays, its color derived from the catalog.
 
-**Migration** retires #2: each stored hue dispatches one tag and is deleted from localStorage only
-after that thread's stored event confirms (offline entries survive and retry). Plan-refute verdict:
-holds-with-caveats @ 23d6d9a4; the board (Kanvas `t3-phases`) keeps the verdict log.
+**Migration** retires #2: each stored hue dispatches one tag and is deleted only after that
+thread's stored event confirms — hues park first in `t3code:thread-hue-pending:v1`, because the
+ui-state store rewrites its whole blob from its own state and the hue field there is retired, so
+an unlanded label kept in the blob would die on any unrelated UI write. Offline or read-only rows
+retain their hue and retry on the next connect; a thread whose server already carries a phase, or
+a hue that maps to none, drops without dispatch (neither ever painted a row). The adopt runs
+synchronously at app startup, before the store's debounced persist can rewrite the blob.
+Plan-refute verdict: holds-with-caveats @ 23d6d9a4; diff-refute 2026-12-02: holds, and the one
+fragile test it flagged was made deterministic; the board (Kanvas `t3-phases`) keeps the log.
 
 ## Syncing with upstream
 
