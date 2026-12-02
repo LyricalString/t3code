@@ -1820,3 +1820,110 @@ it.effect(
     );
   },
 );
+
+const layerPhaseThreads = (tags: Array<string>, dispatched: Array<Record<string, unknown>>) =>
+  Layer.mock(ThreadManagement.ThreadManagementService)({
+    getThreadShell: (id) => Effect.succeed({ ...McpToolAccessTestkit.liveThreadShell(id), tags }),
+    getProjectThreadRecords: ({ threadId: id }: { threadId: ThreadId }) =>
+      Effect.succeed(
+        McpToolAccessTestkit.idleThreadProjection({
+          ...McpToolAccessTestkit.liveThreadShell(id),
+          tags,
+        }),
+      ),
+    dispatch: (command) =>
+      Effect.sync(() => dispatched.push(command as Record<string, unknown>)).pipe(
+        Effect.as({ sequence: 1 } as never),
+      ),
+  });
+
+const callPhaseTool = (server: McpServer.McpServer["Service"], args: Record<string, unknown>) =>
+  server
+    .callTool({ name: "t3_thread_phase", arguments: { threadId, ...args } })
+    .pipe(
+      Effect.provideService(McpInvocationContext.McpInvocationContext, scope),
+      Effect.provideService(McpSchema.McpServerClient, client),
+    );
+
+it.effect("t3_thread_phase clears every stale phase tag before setting the new one", () => {
+  const dispatched: Array<Record<string, unknown>> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const result = yield* callPhaseTool(server, { phase: "in-review" });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toEqual({ phase: "in-review" });
+    expect(dispatched.map((command) => [command.type, command.tag, command.tagged])).toEqual([
+      ["thread.tag.set", "phase:planning", false],
+      ["thread.tag.set", "phase:blocked", false],
+      ["thread.tag.set", "phase:in-review", true],
+    ]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(layerPhaseThreads(["phase:planning", "phase:blocked", "keep"], dispatched)),
+      ),
+    ),
+  );
+});
+
+it.effect("t3_thread_phase none removes phase tags and leaves others alone", () => {
+  const dispatched: Array<Record<string, unknown>> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const result = yield* callPhaseTool(server, { phase: "none" });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toEqual({ phase: null });
+    expect(dispatched.map((command) => [command.tag, command.tagged])).toEqual([
+      ["phase:planning", false],
+    ]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(layerPhaseThreads(["phase:planning", "keep"], dispatched)),
+      ),
+    ),
+  );
+});
+
+it.effect("t3_thread_phase setting the current phase stores no command", () => {
+  const dispatched: Array<Record<string, unknown>> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    const result = yield* callPhaseTool(server, { phase: "done" });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toEqual({ phase: "done" });
+    expect(dispatched).toEqual([]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(layerPhaseThreads(["phase:done"], dispatched)),
+      ),
+    ),
+  );
+});
+
+it.effect("t3_thread_phase refuses a phase that is not a slug or none", () => {
+  const dispatched: Array<Record<string, unknown>> = [];
+  return Effect.gen(function* () {
+    const server = yield* McpServer.McpServer;
+    for (const phase of ["In Review", "1".repeat(59), "-lead", "phase:lead"]) {
+      const outcome = yield* callPhaseTool(server, { phase }).pipe(Effect.result);
+      expect([phase, outcome._tag]).toEqual([phase, "Failure"]);
+    }
+    expect(dispatched).toEqual([]);
+  }).pipe(
+    Effect.provide(
+      layerThreadToolkit.pipe(
+        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+        Layer.provide(NodeCrypto.layer),
+        Layer.provide(layerPhaseThreads(["phase:done"], dispatched)),
+      ),
+    ),
+  );
+});

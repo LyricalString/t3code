@@ -13,6 +13,7 @@ import { topOfPinnedRunOrderKey } from "@t3tools/shared/pinOrderKey";
 
 import * as McpInvocationContext from "../../McpInvocationContext.ts";
 import * as McpToolAccess from "../../McpToolAccess.ts";
+import { isPhaseTag, parseThreadPhaseArgument, phaseTagName } from "../../ThreadPhase.ts";
 import {
   dispatchFailure,
   newCommandId,
@@ -261,6 +262,36 @@ export const layer = McpToolAccess.toLayer(ThreadToolkit, {
         return { sequence: result.sequence };
       }),
     ),
+  ),
+  t3_thread_phase: writesThread((input) =>
+    Effect.gen(function* () {
+      const wanted = yield* parseThreadPhaseArgument(input.phase);
+      const { threads, projection } = yield* readThread(input.threadId);
+      const currentPhaseTags = (projection.thread.tags ?? []).filter(isPhaseTag);
+      const target = wanted === null ? null : phaseTagName(wanted);
+      // Idempotent set: the thread already holds exactly this phase, so no event is stored.
+      if (target !== null && currentPhaseTags.length === 1 && currentPhaseTags[0] === target) {
+        return { phase: wanted };
+      }
+      const dispatchTag = Effect.fnUntraced(function* (tag: string, tagged: boolean) {
+        return yield* threads
+          .dispatch({
+            type: "thread.tag.set",
+            threadId: projection.thread.id,
+            commandId: yield* newCommandId(),
+            tag,
+            tagged,
+          })
+          .pipe(Effect.mapError(dispatchFailure));
+      });
+      // A swap is two commands, like a pin move: every stale phase tag clears before the new one lands.
+      for (const existing of currentPhaseTags) {
+        if (existing !== target) yield* dispatchTag(existing, false);
+      }
+      if (target === null) return { phase: null };
+      yield* dispatchTag(target, true);
+      return { phase: wanted };
+    }),
   ),
   t3_pending_request: McpToolAccess.either(
     (input) => input.action !== "respond",

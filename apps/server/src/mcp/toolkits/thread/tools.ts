@@ -25,6 +25,7 @@ import * as SecureRandom from "effect/crypto/SecureRandom";
 import * as Schema from "effect/Schema";
 import { McpSchema, Tool, Toolkit } from "effect/ai";
 
+import { ThreadPhaseSlug } from "../../ThreadPhase.ts";
 import * as ThreadSearch from "../../../orchestration-v2/ThreadSearch.ts";
 import * as ProviderRegistry from "../../../provider/ProviderRegistry.ts";
 import * as ScheduledTaskService from "../../../scheduledTasks/ScheduledTaskService.ts";
@@ -166,6 +167,18 @@ const ThreadConfigureTool = Tool.make("t3_thread_configure", {
   dependencies: [...commandTool.dependencies, ProviderRegistry.ProviderRegistry],
 }).annotate(Tool.Destructive, true);
 
+const ThreadPhaseTool = Tool.make("t3_thread_phase", {
+  ...commandTool,
+  description:
+    "Set or clear a thread's phase: a workflow state stored as one `phase:<slug>` tag. Omit `threadId` for this thread. `phase`: a lowercase slug like `in-review`, or `none`. Setting replaces any phase the thread had.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+    threadId: Schema.optional(ThreadId),
+    phase: Schema.Union([Schema.Literal("none"), ThreadPhaseSlug]),
+  }),
+  success: Schema.Struct({ phase: Schema.NullOr(Schema.String) }),
+}).annotate(Tool.Destructive, true);
+
 const ThreadTransferTool = Tool.make("t3_thread_transfer", {
   ...commandTool,
   description:
@@ -260,6 +273,7 @@ export const ThreadToolkit = Toolkit.make(
   ScheduledTaskRunTool,
   ThreadSearchTool,
   ThreadConfigureTool,
+  ThreadPhaseTool,
   ThreadTransferTool,
   ThreadOrganizeTool,
   PendingRequestTool,
