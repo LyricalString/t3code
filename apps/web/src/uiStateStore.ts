@@ -4,8 +4,6 @@ import * as Schema from "effect/Schema";
 import { create } from "zustand";
 import { normalizeProjectPathForComparison } from "@t3tools/client-runtime/state/projects";
 
-import { isThreadColorId, type ThreadColorId } from "./threadColors";
-
 export const PERSISTED_STATE_KEY = "t3code:ui-state:v1";
 const LEGACY_PERSISTED_STATE_KEYS = [
   "t3code:renderer-state:v8",
@@ -24,7 +22,6 @@ export interface PersistedUiState {
   projectExpandedById?: Record<string, boolean>;
   projectOrder?: string[];
   threadLastVisitedAtById?: Record<string, string>;
-  threadColorById?: Record<string, string>;
   collapsedProjectCwds?: string[];
   expandedProjectCwds?: string[];
   projectOrderCwds?: string[];
@@ -42,8 +39,6 @@ export interface UiProjectState {
 
 export interface UiThreadState {
   threadLastVisitedAtById: Record<string, string>;
-  /** Fork customization #2. A row label this machine chose; absent means no color. */
-  threadColorById: Record<string, ThreadColorId>;
 }
 
 export interface UiEndpointState {
@@ -62,7 +57,6 @@ const initialState: UiState = {
   projectOrder: [],
   sidebarProjectScopeKeys: [],
   threadLastVisitedAtById: {},
-  threadColorById: {},
   defaultAdvertisedEndpointKey: null,
   pullRequestMergeMethod: "merge",
 };
@@ -118,18 +112,6 @@ function sanitizeTimestampRecord(value: unknown): Record<string, string> {
   );
 }
 
-/** Anything not on the palette drops out, so a stale or hand-edited blob cannot paint nonsense. */
-function sanitizeThreadColorRecord(value: unknown): Record<string, ThreadColorId> {
-  if (!value || typeof value !== "object") {
-    return {};
-  }
-  return Object.fromEntries(
-    Object.entries(value).filter(
-      (entry): entry is [string, ThreadColorId] => entry[0].length > 0 && isThreadColorId(entry[1]),
-    ),
-  );
-}
-
 export function parsePersistedState(parsed: PersistedUiState): UiState {
   const projectExpandedById =
     parsed.projectExpandedById === undefined
@@ -158,7 +140,6 @@ export function parsePersistedState(parsed: PersistedUiState): UiState {
     projectExpandedById,
     projectOrder,
     threadLastVisitedAtById: sanitizeTimestampRecord(parsed.threadLastVisitedAtById),
-    threadColorById: sanitizeThreadColorRecord(parsed.threadColorById),
     defaultAdvertisedEndpointKey: sanitizeOptionalKey(parsed.defaultAdvertisedEndpointKey),
     sidebarProjectScopeKeys: sanitizeStringArray(
       parsed.sidebarProjectScopeKeys ?? [parsed.sidebarProjectScopeKey],
@@ -202,7 +183,6 @@ export function persistState(state: UiState): void {
         projectExpandedById: state.projectExpandedById,
         projectOrder: state.projectOrder,
         threadLastVisitedAtById: state.threadLastVisitedAtById,
-        threadColorById: state.threadColorById,
         defaultAdvertisedEndpointKey: state.defaultAdvertisedEndpointKey,
         sidebarProjectScopeKeys: state.sidebarProjectScopeKeys,
         // Older clients read only this field.
@@ -244,27 +224,6 @@ export function markThreadVisited(state: UiState, threadId: string, visitedAt: s
       ...state.threadLastVisitedAtById,
       [threadId]: visitedAt,
     },
-  };
-}
-
-/** Setting the colour a row already has, or clearing one it never had, returns the same state. */
-export function setThreadColor(
-  state: UiState,
-  threadKey: string,
-  colour: ThreadColorId | null,
-): UiState {
-  const current = state.threadColorById[threadKey];
-  if (current === (colour ?? undefined)) {
-    return state;
-  }
-  if (colour === null) {
-    const remaining = { ...state.threadColorById };
-    delete remaining[threadKey];
-    return { ...state, threadColorById: remaining };
-  }
-  return {
-    ...state,
-    threadColorById: { ...state.threadColorById, [threadKey]: colour },
   };
 }
 
@@ -404,7 +363,6 @@ export function reorderProjects(
 interface UiStateStore extends UiState {
   markThreadVisited: (threadId: string, visitedAt: string) => void;
   markThreadUnread: (threadId: string, latestTurnCompletedAt: string | null | undefined) => void;
-  setThreadColor: (threadKey: string, colour: ThreadColorId | null) => void;
   setDefaultAdvertisedEndpointKey: (key: string | null) => void;
   setSidebarProjectScopeKeys: (projectKeys: readonly string[]) => void;
   setPullRequestMergeMethod: (method: PullRequestMergeMethod) => void;
@@ -422,7 +380,6 @@ export const useUiStateStore = create<UiStateStore>((set) => ({
     set((state) => markThreadVisited(state, threadId, visitedAt)),
   markThreadUnread: (threadId, latestTurnCompletedAt) =>
     set((state) => markThreadUnread(state, threadId, latestTurnCompletedAt)),
-  setThreadColor: (threadKey, colour) => set((state) => setThreadColor(state, threadKey, colour)),
   setDefaultAdvertisedEndpointKey: (key) =>
     set((state) => setDefaultAdvertisedEndpointKey(state, key)),
   setSidebarProjectScopeKeys: (projectKeys) =>
