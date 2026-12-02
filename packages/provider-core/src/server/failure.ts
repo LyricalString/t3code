@@ -431,6 +431,12 @@ export const PROVIDER_RETRY_BUDGET_MS =
     ? providerRetryBudgetOverride
     : 3 * 60 * 60 * 1000;
 
+/**
+ * How long a request may go with no bytes back before the turn fails as a dead connection. Stays at
+ * upstream's 10 minutes: a reclaim emits retry notices, so this timer only ever catches a wedge.
+ */
+export const PROVIDER_SILENCE_BUDGET_MS = 10 * 60 * 1000;
+
 export function makeProviderRetryTurnItem(input: {
   readonly id?: TurnItemId;
   readonly driver: ProviderDriverKind;
