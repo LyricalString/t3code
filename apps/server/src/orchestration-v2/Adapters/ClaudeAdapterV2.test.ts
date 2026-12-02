@@ -14611,7 +14611,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
       );
       yield* harness.awaitTerminal(1);
       // A recovered retry must not fire its budget later.
-      yield* TestClock.adjust("10 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
       assert.lengthOf(harness.terminalEvents(), 1);
       assert.equal(harness.terminalEvents()[0]?.status, "completed");
     }).pipe(
@@ -14719,9 +14719,10 @@ describe("ClaudeAdapterV2 background wake turns", () => {
             ),
           );
         }
-        yield* TestClock.adjust("9 minutes");
+        // A minute short of the budget, then past it.
+        yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS - 60_000);
         assert.lengthOf(harness.terminalEvents(), 0);
-        yield* TestClock.adjust("1 minute");
+        yield* TestClock.adjust(60_000);
         yield* Deferred.await(interruptSent);
         if (response !== "closed" && response !== "synthetic") {
           yield* TestClock.adjust("20 seconds");
@@ -14773,7 +14774,7 @@ describe("ClaudeAdapterV2 background wake turns", () => {
           providerTurnId: active.providerTurn.id,
         })
         .pipe(Effect.ignore, Effect.forkScoped);
-      yield* TestClock.adjust("10 minutes");
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
       yield* Queue.shutdown(harness.sdkMessages);
       assert.equal((yield* Queue.take(harness.terminalReceipts)).status, "interrupted");
       assert.lengthOf(harness.terminalEvents(), 1);

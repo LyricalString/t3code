@@ -1,5 +1,8 @@
 import { historyResponseItems } from "@t3tools/provider-core/server/handoffBudget";
-import { makeProviderFailure } from "@t3tools/provider-core/server/failure";
+import {
+  makeProviderFailure,
+  PROVIDER_RETRY_BUDGET_MS,
+} from "@t3tools/provider-core/server/failure";
 import {
   makeProviderTextDeltaCoalescer,
   type ProviderTextDeltaUpdate,
@@ -7409,9 +7412,10 @@ describe("CodexAdapterV2 post-settle continuation", () => {
         }),
       );
       yield* Deferred.await(retryShown);
-      yield* TestClock.adjust("9 minutes");
+      // A minute short of the budget, then past it.
+      yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS - 60_000);
       assert.isEmpty(harness.terminalEvents());
-      yield* TestClock.adjust("1 minute");
+      yield* TestClock.adjust(60_000);
       yield* harness.firstTerminal;
       yield* Deferred.await(interruptSent);
       const terminal = harness.terminalEvents()[0];
