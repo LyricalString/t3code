@@ -66,6 +66,33 @@ env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/ClaudeAda
 env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/CodexAdapterV2.test.ts
 ```
 
+## Planned #2 — colour label on sidebar rows (not built)
+
+Goal: a user-set hue per conversation (red = P1, orange = P2 …) painted on the sidebar row.
+
+Painting is one place: `rowSurfaceClassName`, `apps/web/src/components/sidebar/SidebarThreadRow.tsx:1136`
+(slim row = `h-9`, `px-2.5`, `gap-2.5`, `rounded-md`; the `card` variant is the other row style and would
+need its own pass). The picker is one item in `buildThreadActionMenuItems`
+(`apps/web/src/components/threadActionMenu.logic.ts:173`); submenus and `checked` already work (Snooze uses
+one), so no new menu machinery.
+
+Plumbing is the cost, and the shape to imitate is `thread.tag.set` / `thread.pin`. Two ways to carry the value:
+
+- **A. Thread field, like `tags`.** No migration: the thread record is serialized into
+  `orchestration_v2_projection_threads.payload_json`, and `tags` proves an optional field decodes leniently
+  across old rows (`packages/contracts/src/threadTags.ts:16`). But it touches the command union, BOTH domain
+  event unions, the Orchestrator admission + reducer + command-to-event mapping, `ProjectionStore` apply and
+  its `updated_at`-preserving list, BOTH shell builders plus the shell DTO and its JSON variant, the optimistic
+  wrapper, the relay's alerting switch, and mobile. Wide diff, so every upstream rebase conflicts in core files.
+- **B. Local-only map** (threadId → hue) kept client-side. Few files, no event-sourced state, no relay or
+  updated_at question, and the smallest rebase surface — right for a fork. Cost: the label does not follow the
+  thread to another device or to mobile.
+
+Either way: any new word ("Colour", "None") goes through General Translation — 11 locales per app, and a
+string in `packages/client-runtime` or `packages/shared` lands in all three apps' catalogs (33 files), which
+`pnpm i18n:check` enforces. Tests to imitate: `runtimeLayer.test.ts:4000` (tag.set, asserts `updated_at`
+unchanged), `threadCommands.test.ts:456`, `useThreadActionMenu.test.ts`.
+
 ## Syncing with upstream
 
 ```sh
