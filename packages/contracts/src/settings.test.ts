@@ -13,6 +13,7 @@ import {
   ClientServerSettingsPatch,
   ClaudeSettings,
   DEFAULT_SERVER_SETTINGS,
+  DEFAULT_THREAD_PHASE_CATALOG,
   globalIdleCompaction,
   idleCompactionPatch,
   PROJECT_SCOPED_SERVER_SETTING_KEYS,
@@ -567,5 +568,52 @@ describe("server model preferences", () => {
     const input = { favorites: [], providerModelPreferences: {} };
     expect(encodeServerSettings(decodeServerSettings(input))).toMatchObject(input);
     expect(decodeServerSettingsPatch(input)).toEqual(input);
+  });
+});
+
+describe("thread phase catalog", () => {
+  const designing = { id: "designing", label: "Designing", color: "green", icon: "palette" };
+  const planning = { id: "planning", label: "Planning", color: "violet", icon: "compass" };
+
+  it("falls back to the default catalog until the key arrives", () => {
+    expect(decodeServerSettings({}).threadPhaseCatalog).toEqual(DEFAULT_THREAD_PHASE_CATALOG);
+  });
+
+  it("drops invalid entries of a hand-edited catalog one by one", () => {
+    const decoded = decodeServerSettings({
+      threadPhaseCatalog: [
+        designing,
+        { id: "BAD ID", label: "x", color: "pink", icon: "" },
+        planning,
+        "junk",
+        null,
+      ],
+    });
+    expect(decoded.threadPhaseCatalog).toEqual([designing, planning]);
+  });
+
+  // The lenient read only filters array elements: measured 2026-12-02, a non-array value or one
+  // valid catalog past MAX_THREAD_PHASES rejects the whole object, and the server discards the
+  // settings file on that (serverSettings.ts) — this pins the hazard the field comment warns of.
+  it("rejects the whole settings object on a catalog of the wrong shape", () => {
+    expect(() => decodeServerSettings({ threadPhaseCatalog: "not-an-array" })).toThrow();
+    expect(() =>
+      decodeServerSettings({
+        threadPhaseCatalog: Array.from({ length: 13 }, (_, index) => ({
+          ...designing,
+          id: `phase-${index}`,
+        })),
+      }),
+    ).toThrow();
+  });
+
+  it("refuses to save an invalid catalog through the patch", () => {
+    expect(() =>
+      decodeServerSettingsPatch({ threadPhaseCatalog: [{ ...designing, color: "pink" }] }),
+    ).toThrow();
+    expect(() => decodeServerSettingsPatch({ threadPhaseCatalog: [designing] })).not.toThrow();
+    expect(decodeServerSettingsPatch({ threadPhaseCatalog: [designing, planning] })).toEqual({
+      threadPhaseCatalog: [designing, planning],
+    });
   });
 });

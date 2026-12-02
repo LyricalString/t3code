@@ -347,6 +347,48 @@ describe("sidebar project labels for older records", () => {
   );
 });
 
+describe("sidebar thread phase", () => {
+  it("shows the catalog phase glyph on a phased thread's row only", async () => {
+    const activeProject = project("active");
+    const plain = threadShell(activeProject.id, 0);
+    const phasedShell = threadShell(activeProject.id, 1);
+    const phased = {
+      ...phasedShell,
+      source: { ...phasedShell.source, tags: ["phase:implementing"] },
+    };
+    const threadRef = scopeThreadRef(activeProject.environmentId, plain.id);
+    vi.mocked(useProjects).mockReturnValue([activeProject]);
+    vi.mocked(useQuietThreadShells).mockReturnValue([plain, phased]);
+    vi.mocked(useThreadRouteTarget).mockReturnValue({ kind: "server", threadRef });
+    vi.mocked(useHandleNewThread).mockReturnValue({
+      activeDraftThread: null,
+      activeThread: null,
+      defaultProjectRef: scopeProjectRef(activeProject.environmentId, activeProject.id),
+      defaultProjectFallbackReady: true,
+      handleNewThread: vi.fn(),
+      routeDraftId: null,
+      routeThreadRef: threadRef,
+    });
+
+    await using screen = await render(
+      <SidebarProvider>
+        <Sidebar routeReveal={{ observedKey: null, pendingKey: null }} />
+      </SidebarProvider>,
+    );
+    await expect.element(screen.getByText("Thread 1").first()).toBeInTheDocument();
+    // The default catalog labels the `implementing` tag, so the row shows it without settings.
+    await expect
+      .element(
+        screen.getByRole("button", { name: /Thread 1/ }).getByRole("img", { name: "Implementing" }),
+      )
+      .toBeVisible();
+    // The untagged row shows no glyph: the label appears once, on the phased row only.
+    expect(
+      screen.container.querySelectorAll('[role="img"][aria-label="Implementing"]'),
+    ).toHaveLength(1);
+  });
+});
+
 describe("sidebar render isolation", () => {
   // regression: #33100 Cmd+J re-rendered every sidebar row, which took hundreds of ms with many threads
   it("does not re-render thread rows when a quick Mod shortcut opens and focuses the terminal", async () => {
