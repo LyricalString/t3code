@@ -927,3 +927,76 @@ it.live("resolves a path inside a git worktree of the project's repository to th
     assert.deepStrictEqual(yield* resolveFrom([sample], path.join(worktree, "pkg")), sample);
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );
+
+it.effect("phase swaps a thread's phase through t3_thread_phase", () =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const baseDir = yield* fs.makeTempDirectoryScoped({ prefix: "t3-thread-phase-" });
+    yield* persistServerRuntimeState({
+      path: path.join(baseDir, "userdata", "server-runtime.json"),
+      state: yield* makePersistedServerRuntimeState({
+        config: { host: "127.0.0.1", devUrl: undefined },
+        port: 3_773,
+      }),
+    });
+    const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
+    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
+      Effect.succeed({
+        call: (tool, args) => {
+          calls.push({ tool, args: { ...args } });
+          return Effect.succeed({
+            structuredContent: { phase: args.phase === "none" ? null : args.phase },
+          });
+        },
+      }),
+    );
+
+    yield* Command.runWith(threadCommand, { version: "0.0.0" })([
+      "phase",
+      "thread-1",
+      "in-review",
+      "--base-dir",
+      baseDir,
+    ]);
+    assert.strictEqual((yield* TestConsole.logLines).at(-1), "Phase: in-review");
+    assert.deepStrictEqual(calls.at(-1), {
+      tool: "t3_thread_phase",
+      args: { threadId: "thread-1", phase: "in-review" },
+    });
+
+    yield* Command.runWith(threadCommand, { version: "0.0.0" })([
+      "phase",
+      "thread-1",
+      "none",
+      "--json",
+      "--base-dir",
+      baseDir,
+    ]);
+    assert.strictEqual(
+      (yield* TestConsole.logLines).at(-1),
+      JSON.stringify({ threadId: "thread-1", phase: null }),
+    );
+
+    const usage = yield* Command.runWith(threadCommand, { version: "0.0.0" })([
+      "phase",
+      "thread-1",
+      "Bad Slug",
+      "--base-dir",
+      baseDir,
+    ]).pipe(Effect.flip);
+    assert.strictEqual(usage._tag, "ThreadUsageError");
+    // The bad slug is refused locally, so the session saw two calls only.
+    assert.strictEqual(calls.length, 2);
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      Layer.mergeAll(
+        NodeServices.layer,
+        NodeCrypto.layer,
+        NetService.layer,
+        ConfigProvider.layer(ConfigProvider.fromEnv({ env: { T3CODE_PORT: "3773" } })),
+      ),
+    ),
+  ),
+);
