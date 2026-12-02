@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadActionMenuItems, type ThreadActionMenuState } from "./threadActionMenu.logic";
+import {
+  buildThreadActionMenuItems,
+  threadActionRequiresOperate,
+  type ThreadActionMenuState,
+} from "./threadActionMenu.logic";
 
 const baseState: ThreadActionMenuState = {
   canOperate: true,
   branch: null,
   projectFilter: null,
   isPinned: false,
+  threadColor: null,
   isSettled: false,
   autoSettleEnabled: true,
   isSnoozed: false,
@@ -76,5 +81,25 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "archive")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "turn-into-project")?.disabled).toBe(true);
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
+  });
+  it("marks exactly one Color submenu entry, matching this machine's label", () => {
+    const checkedOf = (threadColor: ThreadActionMenuState["threadColor"]) =>
+      (
+        buildThreadActionMenuItems({ ...baseState, threadColor }).find(
+          (item) => item.id === "color",
+        )?.children ?? []
+      )
+        .filter((child) => child.checked)
+        .map((child) => child.id);
+
+    expect(checkedOf(null)).toEqual(["color:none"]);
+    expect(checkedOf("orange")).toEqual(["color:orange"]);
+  });
+
+  it("never asks the operate scope to change a row label", () => {
+    expect(threadActionRequiresOperate("color")).toBe(false);
+    expect(threadActionRequiresOperate("color:red")).toBe(false);
+    expect(threadActionRequiresOperate("color:none")).toBe(false);
+    expect(threadActionRequiresOperate("pin")).toBe(true);
   });
 });

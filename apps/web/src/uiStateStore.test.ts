@@ -9,6 +9,7 @@ import {
   type PersistedUiState,
   persistState,
   reorderProjects,
+  setThreadColor,
   type UiState,
 } from "./uiStateStore";
 
@@ -18,6 +19,7 @@ function makeUiState(overrides: Partial<UiState> = {}): UiState {
     projectOrder: [],
     sidebarProjectScopeKeys: [],
     threadLastVisitedAtById: {},
+    threadColorById: {},
     defaultAdvertisedEndpointKey: null,
     pullRequestMergeMethod: "merge",
     ...overrides,
@@ -47,6 +49,21 @@ describe("uiStateStore pure functions", () => {
 
     expect(next.threadLastVisitedAtById[threadId]).toBe("2026-02-25T12:29:59.999Z");
     expect(markThreadUnread(next, threadId, null)).toBe(next);
+  });
+
+  it("labels a thread row, and only with a hue the app knows", () => {
+    const threadKey = "environment:thread-1";
+    const labeled = setThreadColor(makeUiState(), threadKey, "red");
+
+    expect(labeled.threadColorById[threadKey]).toBe("red");
+    expect(setThreadColor(labeled, threadKey, "red")).toBe(labeled);
+    expect(setThreadColor(labeled, "environment:thread-2", null)).toBe(labeled);
+    expect(setThreadColor(labeled, threadKey, null).threadColorById).toEqual({});
+    expect(
+      parsePersistedState({
+        threadColorById: { [threadKey]: "red", "environment:thread-2": "chartreuse" },
+      }).threadColorById,
+    ).toEqual({ [threadKey]: "red" });
   });
 
   it("moves grouped project members together", () => {
@@ -85,6 +102,7 @@ describe("parsePersistedState", () => {
       threadLastVisitedAtById: {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
+      threadColorById: {},
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       pullRequestMergeMethod: "merge",
@@ -150,6 +168,7 @@ describe("uiStateStore persistence", () => {
       threadLastVisitedAtById: {
         "environment:thread-1": "2026-02-25T12:35:00.000Z",
       },
+      threadColorById: {},
       defaultAdvertisedEndpointKey: "desktop-core:lan:http",
       sidebarProjectScopeKeys: [],
       sidebarProjectScopeKey: null,
@@ -157,6 +176,19 @@ describe("uiStateStore persistence", () => {
     });
     expect(parsePersistedState(persisted)).toEqual({
       ...state,
+    });
+  });
+
+  it("keeps a row label through a reload", () => {
+    persistState(makeUiState({ threadColorById: { "environment:thread-1": "violet" } }));
+
+    const persisted = JSON.parse(
+      localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}",
+    ) as PersistedUiState;
+
+    expect(persisted.threadColorById).toEqual({ "environment:thread-1": "violet" });
+    expect(parsePersistedState(persisted).threadColorById).toEqual({
+      "environment:thread-1": "violet",
     });
   });
 });

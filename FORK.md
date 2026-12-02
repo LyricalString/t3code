@@ -18,6 +18,7 @@ have resumed by itself.
 | --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
 | 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                  | `packages/provider-core/src/server/failure.ts`                       |
 | 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
+| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu                               | `apps/web/src/threadColors.ts` + 6 files, 11 catalogs                |
 
 Measured 2026-12-02: a Qwen run died at 22 of 299 Claude Code retries, about 10
 minutes in, while the spot box was being reprovisioned.
@@ -64,34 +65,48 @@ pnpm --filter @t3tools/provider-core typecheck
 env -C apps/server pnpm exec effect-tsgo tsrs --noEmit    # apps/server has no typecheck script
 env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
 env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/CodexAdapterV2.test.ts
+
+# for #2 (apps/web has no typecheck script either)
+env -C apps/web pnpm exec effect-tsgo tsrs --noEmit
+env -C apps/web pnpm exec vp test run --project unit src/uiStateStore.test.ts
+env -C apps/web pnpm exec vp test run --project unit src/components/threadActionMenu.logic.test.ts
+env -C apps/web pnpm exec vp test run --project unit src/hooks/useThreadActionMenu.test.ts
+env -C apps/web pnpm exec vp test run --project browser src/components/Sidebar.browser.test.tsx
+pnpm i18n:check
 ```
 
-## Planned #2 — colour label on sidebar rows (not built)
+The CSS behind #2 is worth re-measuring after a Tailwind bump: build apps/web and grep the emitted
+stylesheet for `before\:w-\[3px\]` and the five `before\:bg-*-500` rules. If they are absent the
+feature is invisible rather than broken, which no test would catch.
 
-Goal: a user-set hue per conversation (red = P1, orange = P2 …) painted on the sidebar row.
+## #2 — a color label on sidebar rows
 
-Painting is one place: `rowSurfaceClassName`, `apps/web/src/components/sidebar/SidebarThreadRow.tsx:1136`
-(slim row = `h-9`, `px-2.5`, `gap-2.5`, `rounded-md`; the `card` variant is the other row style and would
-need its own pass). The picker is one item in `buildThreadActionMenuItems`
-(`apps/web/src/components/threadActionMenu.logic.ts:173`); submenus and `checked` already work (Snooze uses
-one), so no new menu machinery.
+A hue per conversation, set from the row's menu (right-click → Color → Red / Orange / Blue /
+Violet / Green / None). Nothing interprets the hue: red is whatever the user decides it means.
 
-Plumbing is the cost, and the shape to imitate is `thread.tag.set` / `thread.pin`. Two ways to carry the value:
+**Local on purpose.** The value rides `uiStateStore` — zustand over localStorage key
+`t3code:ui-state:v1`, which already keeps a `Record<threadId, …>` in `threadLastVisitedAtById`.
+The alternative was a thread field like `tags`, which needs no migration (`payload_json`, and
+`packages/contracts/src/threadTags.ts` proves an optional field decodes leniently against old rows)
+but touches the command union, both domain event unions, the Orchestrator's admission, reducer and
+mapping, `ProjectionStore` apply, both shell builders, the shell DTO and its JSON variant, the
+optimistic wrapper, the relay's alerting switch and mobile — ten upstream files, most of them core,
+so every rebase over upstream would conflict there. A local label costs one device's continuity and
+saves that whole conflict surface. Mobile renders threads unchanged.
 
-- **A. Thread field, like `tags`.** No migration: the thread record is serialized into
-  `orchestration_v2_projection_threads.payload_json`, and `tags` proves an optional field decodes leniently
-  across old rows (`packages/contracts/src/threadTags.ts:16`). But it touches the command union, BOTH domain
-  event unions, the Orchestrator admission + reducer + command-to-event mapping, `ProjectionStore` apply and
-  its `updated_at`-preserving list, BOTH shell builders plus the shell DTO and its JSON variant, the optimistic
-  wrapper, the relay's alerting switch, and mobile. Wide diff, so every upstream rebase conflicts in core files.
-- **B. Local-only map** (threadId → hue) kept client-side. Few files, no event-sourced state, no relay or
-  updated_at question, and the smallest rebase surface — right for a fork. Cost: the label does not follow the
-  thread to another device or to mobile.
+**The paint is a bar, not a background.** `apps/web/src/threadColors.ts` returns Tailwind `before:`
+utilities appended to `rowSurfaceClassName` (`SidebarThreadRow.tsx`), so the row keeps its own
+background and hover, selected, active and the draft tint still win exactly as upstream wrote them:
+3 px wide, inset 6 px from top and bottom, at `left: 3px` inside the row's own padding and radius.
+One class string covers both row styles (slim and card) because both consume that variable.
+`threadActionRequiresOperate` answers false for `color*` — a read-only connection can still label.
 
-Either way: any new word ("Colour", "None") goes through General Translation — 11 locales per app, and a
-string in `packages/client-runtime` or `packages/shared` lands in all three apps' catalogs (33 files), which
-`pnpm i18n:check` enforces. Tests to imitate: `runtimeLayer.test.ts:4000` (tag.set, asserts `updated_at`
-unchanged), `threadCommands.test.ts:456`, `useThreadActionMenu.test.ts`.
+**i18n.** Six new keys (Color, Red, Orange, Blue, Violet, Green; `None` already existed, and the
+hues were already translated for a settings screen, so each new key copies that locale's existing
+word). Do not run `gt generate` and commit the result: it rewrites all 11 catalogs' inline arrays and
+diffs 3,000 lines for six words. Hand-add the keys in the repo's compact style instead —
+`pnpm i18n:check` compares catalogs by content, not formatting, and passes either way (measured).
+Strings live only under `apps/web`, so mobile and desktop catalogs are untouched.
 
 ## Syncing with upstream
 
