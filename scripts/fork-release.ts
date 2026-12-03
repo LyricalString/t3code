@@ -15,7 +15,9 @@ export const FORK_RELEASE_REPOSITORY = "LyricalString/t3code";
 export const FORK_RELEASE_MINIMUM_EXCLUSIVE_VERSION = "0.1.13";
 
 const APPLE_TEAM_ID = "X759JN22A5";
-const APPLE_CSC_NAME = "Developer ID Application: Hexmount LLC (X759JN22A5)";
+// electron-builder rejects a CSC_NAME carrying the "Developer ID Application:" prefix; it picks
+// the certificate kind itself from the bare identity name.
+const APPLE_CSC_NAME = "Hexmount LLC (X759JN22A5)";
 // Numeric components with no leading zeros: the gate below compares numerically, but the builder
 // normalizes "0.1.0100" to "0.1.100" and file names then never match the requested version.
 const RELEASE_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
