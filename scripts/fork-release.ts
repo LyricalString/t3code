@@ -16,7 +16,9 @@ export const FORK_RELEASE_MINIMUM_EXCLUSIVE_VERSION = "0.1.13";
 
 const APPLE_TEAM_ID = "X759JN22A5";
 const APPLE_CSC_NAME = "Developer ID Application: Hexmount LLC (X759JN22A5)";
-const RELEASE_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
+// Numeric components with no leading zeros: the gate below compares numerically, but the builder
+// normalizes "0.1.0100" to "0.1.100" and file names then never match the requested version.
+const RELEASE_VERSION_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const USAGE = "node scripts/fork-release.ts --version X.Y.Z [--dry-run] [--force]";
 
 export function compareReleaseVersions(a: string, b: string): number {
@@ -58,26 +60,48 @@ export function selectForkReleaseAssets(
   fileNames: readonly string[],
   version?: string,
 ): ForkReleaseAssetSelection {
-  // The builder never cleans release/, so a versioned release counts only its own build's files:
-  // a stale latest-mac.yml left by an earlier version would otherwise publish that older build
-  // under the new tag — a release the updater silently refuses to offer (electron-updater needs
-  // the manifest's version strictly newer than the installed one).
+  // The builder never cleans release/, so only this build's files count: a stale manifest would
+  // publish an older build under the new tag, which the updater silently refuses to offer. The
+  // `-<version>-` boundaries keep 0.1.14 from matching a 0.1.145 artifact.
   const candidates = version
-    ? fileNames.filter((name) => name === "latest-mac.yml" || name.includes(version))
+    ? fileNames.filter((name) => name === "latest-mac.yml" || name.includes(`-${version}-`))
     : fileNames;
   const withExtension = (extension: string) =>
     candidates.filter((name) => name.endsWith(extension)).sort();
   const dmgs = withExtension(".dmg");
   const zips = withExtension(".zip");
   const blockmaps = withExtension(".blockmap");
+  // The mac updater swaps the zip; its blockmap is what the differential download uses.
+  const zipBlockmaps = withExtension(".zip.blockmap");
   const updateManifests = candidates.filter((name) => name === "latest-mac.yml");
   const missing: string[] = [];
   if (dmgs.length === 0) missing.push("dmg");
   if (zips.length === 0) missing.push("zip");
-  if (blockmaps.length === 0) missing.push("blockmap");
+  if (zipBlockmaps.length === 0) missing.push("zip blockmap");
   if (updateManifests.length === 0) missing.push("latest-mac.yml");
   if (missing.length > 0) return { ok: false, missing };
   return { ok: true, files: [...dmgs, ...zips, ...blockmaps, ...updateManifests] };
+}
+
+// The manifest's declared version is the one staleness a file name cannot reveal (a crashed
+// rebuild leaves the previous one in place), so the pipeline reads it before publishing.
+export function parseManifestVersion(manifestText: string): string | undefined {
+  const match = /^version:\s*(.+)$/m.exec(manifestText);
+  return match?.[1]?.trim().replace(/^["']|["']$/g, "");
+}
+
+// GitHub's /releases/latest follows creation order, not the highest version, so a lower version
+// published later shadows every newer one for installed apps. Tags that are not vX.Y.Z are ignored.
+export function maxPublishedVersion(tagNames: readonly string[]): string | undefined {
+  let max: string | undefined;
+  for (const tagName of tagNames) {
+    const candidate = tagName.trim().replace(/^v/, "");
+    if (!RELEASE_VERSION_PATTERN.test(candidate)) continue;
+    if (max === undefined || compareReleaseVersions(candidate, max) > 0) {
+      max = candidate;
+    }
+  }
+  return max;
 }
 
 const CLI_OPTIONS = {
@@ -116,10 +140,63 @@ function main(): number {
     return 2;
   }
 
+  // Fail before the expensive signed build: gh must work, and the version must stay above every
+  // tag already published on the fork, or the new release would shadow the older-newer one.
+  if (values["dry-run"] !== true) {
+    const auth = NodeChildProcess.spawnSync("gh", ["auth", "status"], { stdio: "ignore" });
+    if (auth.error || auth.status !== 0) {
+      console.error(
+        `fork-release: gh is not available or not authenticated; it publishes v${version} to ${FORK_RELEASE_REPOSITORY}. Nothing was built.`,
+      );
+      return 1;
+    }
+    const listed = NodeChildProcess.spawnSync(
+      "gh",
+      [
+        "release",
+        "list",
+        "--repo",
+        FORK_RELEASE_REPOSITORY,
+        "--limit",
+        "100",
+        "--json",
+        "tagName",
+        "--jq",
+        ".[].tagName",
+      ],
+      { encoding: "utf8" },
+    );
+    if (listed.error || listed.status !== 0) {
+      console.error(
+        "fork-release: could not list the fork's existing releases; nothing was built.",
+      );
+      return 1;
+    }
+    const published = maxPublishedVersion(
+      listed.stdout.split(/\r?\n/).filter((line) => line.trim().length > 0),
+    );
+    if (published && values.force !== true && compareReleaseVersions(version, published) <= 0) {
+      console.error(
+        `fork-release: v${published} is already published on the fork, and a lower or equal version would never be offered — it would shadow it via /releases/latest. Pass --force to build anyway.`,
+      );
+      return 2;
+    }
+  }
+
   const root = NodePath.resolve(import.meta.dirname, "..");
+  // The builder honors these T3CODE_DESKTOP_* knobs; an inherited output dir, skip-build flag or
+  // mock-updates switch would let this pipeline publish something it did not build.
+  const inheritedEnv: Record<string, string | undefined> = { ...process.env };
+  for (const name of [
+    "T3CODE_DESKTOP_OUTPUT_DIR",
+    "T3CODE_DESKTOP_SKIP_BUILD",
+    "T3CODE_DESKTOP_MOCK_UPDATES",
+  ]) {
+    delete inheritedEnv[name];
+  }
   const resolvedEnv = loadRepoEnv({
     baseEnv: {
-      ...process.env,
+      ...inheritedEnv,
       T3CODE_DESKTOP_UPDATE_REPOSITORY: FORK_RELEASE_REPOSITORY,
       T3CODE_DESKTOP_SIGNED: "true",
       T3CODE_APPLE_TEAM_ID: APPLE_TEAM_ID,
@@ -174,6 +251,15 @@ function main(): number {
   if (!selection.ok) {
     console.error(
       `fork-release: release directory is missing ${selection.missing.join(", ")}; publishing nothing.`,
+    );
+    return 1;
+  }
+  const manifestVersion = parseManifestVersion(
+    NodeFS.readFileSync(NodePath.join(distDir, "latest-mac.yml"), "utf8"),
+  );
+  if (manifestVersion !== version) {
+    console.error(
+      `fork-release: release/latest-mac.yml declares ${manifestVersion ?? "no version"}, not ${version}; the build did not finish its manifest, so publishing nothing.`,
     );
     return 1;
   }

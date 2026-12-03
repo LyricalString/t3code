@@ -3,6 +3,8 @@ import { assert, describe, it } from "@effect/vitest";
 import {
   FORK_RELEASE_MINIMUM_EXCLUSIVE_VERSION,
   compareReleaseVersions,
+  maxPublishedVersion,
+  parseManifestVersion,
   selectForkReleaseAssets,
   validateForkReleaseVersion,
 } from "./fork-release.ts";
@@ -21,6 +23,9 @@ describe("fork-release", () => {
     assert.equal(validateForkReleaseVersion("0.1.100-beta")?.includes("X.Y.Z"), true);
     assert.equal(validateForkReleaseVersion("abc")?.includes("X.Y.Z"), true);
     assert.equal(validateForkReleaseVersion("0.1")?.includes("X.Y.Z"), true);
+    // The builder normalizes leading zeros, so these would build 0.1.100 while the artifacts
+    // could never match the requested "0.1.0100".
+    assert.equal(validateForkReleaseVersion("0.1.0100")?.includes("X.Y.Z"), true);
     assert.equal(validateForkReleaseVersion("9", { force: true })?.includes("X.Y.Z"), true);
     assert.equal(validateForkReleaseVersion("0.1.100"), undefined);
   });
@@ -69,7 +74,7 @@ describe("fork-release", () => {
   it("names every missing artifact kind instead of publishing a partial release", () => {
     assert.deepStrictEqual(selectForkReleaseAssets(["builder-debug.yml", "latest-mac.yml"]), {
       ok: false,
-      missing: ["dmg", "zip", "blockmap"],
+      missing: ["dmg", "zip", "zip blockmap"],
     });
     assert.deepStrictEqual(
       selectForkReleaseAssets([
@@ -93,7 +98,7 @@ describe("fork-release", () => {
     ];
     assert.deepStrictEqual(selectForkReleaseAssets(stale, "0.1.101"), {
       ok: false,
-      missing: ["dmg", "zip", "blockmap"],
+      missing: ["dmg", "zip", "zip blockmap"],
     });
     assert.deepStrictEqual(
       selectForkReleaseAssets(
@@ -117,5 +122,33 @@ describe("fork-release", () => {
         ],
       },
     );
+  });
+
+  it("matches versions on token boundaries, not substrings", () => {
+    assert.deepStrictEqual(
+      selectForkReleaseAssets(
+        [
+          "T3-Code-0.1.145-arm64.dmg",
+          "T3-Code-0.1.145-arm64.zip",
+          "T3-Code-0.1.145-arm64.zip.blockmap",
+          "latest-mac.yml",
+        ],
+        "0.1.14",
+      ),
+      { ok: false, missing: ["dmg", "zip", "zip blockmap"] },
+    );
+  });
+
+  it("reads the version the update manifest declares", () => {
+    assert.equal(parseManifestVersion("version: 0.1.100\nfiles:\n  - url: x\n"), "0.1.100");
+    assert.equal(parseManifestVersion('version: "0.1.100"\n'), "0.1.100");
+    assert.equal(parseManifestVersion("files:\n  - url: x\n"), undefined);
+  });
+
+  it("finds the highest published tag, ignoring anything that is not vX.Y.Z", () => {
+    assert.equal(maxPublishedVersion(["v0.1.100", "v0.1.145", "v0.1.9", "nightly"]), "0.1.145");
+    assert.equal(maxPublishedVersion(["v0.1.100"]), "0.1.100");
+    assert.equal(maxPublishedVersion([]), undefined);
+    assert.equal(maxPublishedVersion(["nightly"]), undefined);
   });
 });

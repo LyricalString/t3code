@@ -3921,8 +3921,12 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
           try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
           catch: MacPasskeySigningConfigurationResolutionError.fromCause,
         }).pipe(
-          // Fork (FORK.md #4): a personal Developer ID build has no Associated-Domains provisioning profile, so build without passkey entitlements instead of failing.
-          Effect.orElseSucceed(() => undefined),
+          // Fork (FORK.md #4): a personal Developer ID build has no Associated-Domains provisioning
+          // profile, so build without passkey entitlements instead of failing. Only that exact
+          // absence is tolerated; a bad team id, RP domain or Clerk key still fails loud.
+          Effect.catchTags({
+            MissingMacPasskeyProvisioningProfileError: () => Effect.undefined,
+          }),
         )
       : undefined;
   const macPasskeySigning = configuredMacPasskeySigning
