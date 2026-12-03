@@ -57,8 +57,9 @@ pnpm dev:desktop
 ```
 
 Run it while the shipped app is closed: both use `~/.t3` and the same bundle id.
-The installed app (`/Applications/T3 Code (Beta).app`, 0.1.11, `app.asar` dated
-2026-11-20) is untouched by this fork, so the fork and that build drift apart.
+The installed app (`/Applications/T3 Code (Beta).app`, 0.1.13, `app.asar` dated
+2026-11-20) is untouched while you run the fork from source; installing a fork
+release (row #4) replaces it in place and the fork keeps updating in place.
 
 ## Verifying
 
