@@ -81,4 +81,41 @@ describe("fork-release", () => {
       { ok: false, missing: ["latest-mac.yml"] },
     );
   });
+
+  it("ignores artifacts left in release/ by an earlier version", () => {
+    const stale = [
+      "T3-Code-0.1.100-arm64.dmg",
+      "T3-Code-0.1.100-arm64.dmg.blockmap",
+      "T3-Code-0.1.100-arm64.zip",
+      "T3-Code-0.1.100-arm64.zip.blockmap",
+      "builder-debug.yml",
+      "latest-mac.yml",
+    ];
+    assert.deepStrictEqual(selectForkReleaseAssets(stale, "0.1.101"), {
+      ok: false,
+      missing: ["dmg", "zip", "blockmap"],
+    });
+    assert.deepStrictEqual(
+      selectForkReleaseAssets(
+        [
+          ...stale,
+          "T3-Code-0.1.101-arm64.dmg",
+          "T3-Code-0.1.101-arm64.dmg.blockmap",
+          "T3-Code-0.1.101-arm64.zip",
+          "T3-Code-0.1.101-arm64.zip.blockmap",
+        ],
+        "0.1.101",
+      ),
+      {
+        ok: true,
+        files: [
+          "T3-Code-0.1.101-arm64.dmg",
+          "T3-Code-0.1.101-arm64.zip",
+          "T3-Code-0.1.101-arm64.dmg.blockmap",
+          "T3-Code-0.1.101-arm64.zip.blockmap",
+          "latest-mac.yml",
+        ],
+      },
+    );
+  });
 });
