@@ -3920,7 +3920,10 @@ const buildDesktopArtifactUnlocked = Effect.fn("buildDesktopArtifactUnlocked")(f
       ? yield* Effect.try({
           try: () => resolveMacPasskeySigningConfiguration(loadRepoEnv({ repoRoot })),
           catch: MacPasskeySigningConfigurationResolutionError.fromCause,
-        })
+        }).pipe(
+          // Fork (FORK.md #4): a personal Developer ID build has no Associated-Domains provisioning profile, so build without passkey entitlements instead of failing.
+          Effect.orElseSucceed(() => undefined),
+        )
       : undefined;
   const macPasskeySigning = configuredMacPasskeySigning
     ? {
