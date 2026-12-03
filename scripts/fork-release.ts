@@ -54,13 +54,23 @@ export type ForkReleaseAssetSelection =
 
 // The desktop updater resolves latest-mac.yml by that exact name, so selection picks real dist
 // files by extension and never renames anything.
-export function selectForkReleaseAssets(fileNames: readonly string[]): ForkReleaseAssetSelection {
+export function selectForkReleaseAssets(
+  fileNames: readonly string[],
+  version?: string,
+): ForkReleaseAssetSelection {
+  // The builder never cleans release/, so a versioned release counts only its own build's files:
+  // a stale latest-mac.yml left by an earlier version would otherwise publish that older build
+  // under the new tag — a release the updater silently refuses to offer (electron-updater needs
+  // the manifest's version strictly newer than the installed one).
+  const candidates = version
+    ? fileNames.filter((name) => name === "latest-mac.yml" || name.includes(version))
+    : fileNames;
   const withExtension = (extension: string) =>
-    fileNames.filter((name) => name.endsWith(extension)).sort();
+    candidates.filter((name) => name.endsWith(extension)).sort();
   const dmgs = withExtension(".dmg");
   const zips = withExtension(".zip");
   const blockmaps = withExtension(".blockmap");
-  const updateManifests = fileNames.filter((name) => name === "latest-mac.yml");
+  const updateManifests = candidates.filter((name) => name === "latest-mac.yml");
   const missing: string[] = [];
   if (dmgs.length === 0) missing.push("dmg");
   if (zips.length === 0) missing.push("zip");
@@ -160,7 +170,7 @@ function main(): number {
     console.error(`fork-release: no release directory at ${distDir}; publishing nothing.`);
     return 1;
   }
-  const selection = selectForkReleaseAssets(listing);
+  const selection = selectForkReleaseAssets(listing, version);
   if (!selection.ok) {
     console.error(
       `fork-release: release directory is missing ${selection.missing.join(", ")}; publishing nothing.`,
