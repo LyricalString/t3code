@@ -932,6 +932,7 @@ export const makeFakeClaudeQueryRunner = Effect.fn("ClaudeQueryFake.make")(funct
             Effect.andThen(options.onStopTask?.(taskId, controller, processIndex) ?? Effect.void),
           ),
         lostStdioRoute: options.mcp?.lostStdioRoute ?? (() => false),
+        getContextUsage: Effect.die("unexpected context usage read"),
         mcpServerStatus: options.mcp?.mcpServerStatus ?? Effect.succeed([]),
         readMcpResource:
           options.mcp?.readMcpResource ??
