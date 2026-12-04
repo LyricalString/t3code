@@ -607,6 +607,10 @@
       "types": "./src/mcpApps/host.ts",
       "default": "./src/mcpApps/host.ts"
     },
+    "./state/context-usage": {
+      "types": "./src/state/contextUsage.ts",
+      "default": "./src/state/contextUsage.ts"
+    },
     "./state/mcp-apps": {
       "types": "./src/state/mcpApps.ts",
       "default": "./src/state/mcpApps.ts"

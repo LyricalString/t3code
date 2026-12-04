@@ -7,6 +7,7 @@ import {
 import { makeProviderTextDeltaCoalescer } from "./ProviderTextDeltaCoalescer.ts";
 import { repeatsAttachmentPrompt } from "./promptSuggestion.ts";
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
+import { toContextUsageResult } from "./ClaudeContextUsage.ts";
 import {
   dynamicToolTitle,
   formatReadToolLabel,
@@ -64,6 +65,7 @@ import {
   type SpawnedProcess as ClaudeSpawnedProcess,
   type SDKAssistantMessage,
   type SDKAPIRetryMessage,
+  type SDKControlGetContextUsageResponse,
   type SDKMessage,
   type SDKRateLimitInfo,
   type SDKResultMessage,
@@ -846,6 +848,10 @@ export interface ClaudeAgentSdkQuerySession {
   readonly backgroundTasks: (
     toolUseId: string,
   ) => Effect.Effect<boolean, ClaudeAgentSdkQueryRunnerError>;
+  readonly getContextUsage: Effect.Effect<
+    SDKControlGetContextUsageResponse,
+    ClaudeAgentSdkQueryRunnerError
+  >;
   readonly mcpServerStatus: Effect.Effect<
     ReadonlyArray<ClaudeMcpServerStatus>,
     ClaudeAgentSdkQueryRunnerError
@@ -2196,6 +2202,11 @@ export const layerQueryRunner: Layer.Layer<
               }),
             ),
           ),
+        // Summary answers from local estimates; full would call the token-count API per category.
+        getContextUsage: Effect.tryPromise({
+          try: () => queryRuntime.getContextUsage({ detail: "summary" }),
+          catch: (cause) => queryRunnerError(cause, "getContextUsage"),
+        }),
         mcpServerStatus: Effect.tryPromise({
           try: () => queryRuntime.mcpServerStatus(),
           catch: (cause) => queryRunnerError(cause, "mcpServerStatus"),
@@ -16040,6 +16051,22 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               return;
             }
             yield* applySessionTitle(live.query, live.nativeThreadId, title);
+          }),
+          readContextUsage: Effect.fn("ClaudeAdapterV2.readContextUsage")(function* ({
+            providerThread,
+          }) {
+            const liveQuery = yield* liveQueryForThread(providerThread);
+            const usage = yield* liveQuery.query.getContextUsage.pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CLAUDE_PROVIDER,
+                    detail: "Claude couldn't report its context usage",
+                    cause,
+                  }),
+              ),
+            );
+            return toContextUsageResult(usage);
           }),
           mcpSignIn: {
             start: Effect.fn("ClaudeAdapterV2.mcpSignIn.start")(function* ({

@@ -17,7 +17,7 @@ import {
 import { formatDuration, limitsNotice } from "@t3tools/shared/usageLimitsCopy";
 import { Link } from "@tanstack/react-router";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useState, type ComponentProps, type ReactNode } from "react";
 
 import { usePrimarySettings } from "../../hooks/useSettings";
 import { useNowMinute } from "../../hooks/useNowMinute";
@@ -30,6 +30,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { UsageAccessDialog } from "../usage/UsageAccessDialog";
 import { formatContextWindowCompactionMessage } from "./compaction.logic";
+import { ContextUsageGrid, useLiveContextUsage } from "./ContextUsageGrid";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   nextPoolReset,
@@ -50,6 +51,9 @@ export interface ThreadDetailsUsageInput {
   readonly providers: readonly ServerProvider[];
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly isCompacting: boolean;
+  /** Null while the thread can't compact right now. */
+  readonly onCompact: (() => void) | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -67,7 +71,9 @@ export function ThreadDetailsUsage({
   model,
   providers,
   sources,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & { readonly environmentId: EnvironmentId }) {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "isCompacting" | "onCompact"> & {
+  readonly environmentId: EnvironmentId;
+}) {
   const gt = useGT();
   const nowMinute = useNowMinute();
   const now = Date.parse(`${nowMinute}:00Z`);
@@ -179,7 +185,63 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  breakdown,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  /** Absent for drafts, which have no agent session to ask. */
+  readonly breakdown?: ThreadContextBreakdown;
+}) {
+  return breakdown ? (
+    <LiveThreadDetailsContext usage={usage} breakdown={breakdown} />
+  ) : (
+    <ThreadDetailsContextBody usage={usage} />
+  );
+}
+
+type ThreadContextBreakdown = Parameters<typeof useLiveContextUsage>[0] &
+  Omit<ComponentProps<typeof ContextUsageGrid>, "usage">;
+
+/** Once the agent reports its own window, the bar uses it too so both always add up. */
+function LiveThreadDetailsContext({
+  usage,
+  breakdown,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly breakdown: ThreadContextBreakdown;
+}) {
+  const live = useLiveContextUsage(breakdown);
+  if (live === null) return <ThreadDetailsContextBody usage={usage} />;
+  const usedPercentage = Math.min(100, (live.totalTokens / live.maxTokens) * 100);
+  return (
+    <ThreadDetailsContextBody
+      usage={{
+        ...usage,
+        usedTokens: live.totalTokens,
+        maxTokens: live.maxTokens,
+        usedPercentage,
+        remainingTokens: Math.max(0, live.maxTokens - live.totalTokens),
+        remainingPercentage: 100 - usedPercentage,
+        autoCompactThreshold: live.autoCompactThreshold ?? null,
+      }}
+    >
+      <ContextUsageGrid
+        usage={live}
+        isCompacting={breakdown.isCompacting}
+        onCompact={breakdown.onCompact}
+      />
+    </ThreadDetailsContextBody>
+  );
+}
+
+function ThreadDetailsContextBody({
+  usage,
+  children,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly children?: ReactNode;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -234,6 +296,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           }
         />
       </div>
+      {children}
     </ThreadDetailsSection>
   );
 }
