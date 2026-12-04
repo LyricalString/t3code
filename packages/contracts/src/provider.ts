@@ -1,5 +1,10 @@
 import * as Schema from "effect/Schema";
-import { IsoDateTime, ProviderThreadId, TrimmedNonEmptyString } from "./baseSchemas.ts";
+import {
+  IsoDateTime,
+  NonNegativeInt,
+  ProviderThreadId,
+  TrimmedNonEmptyString,
+} from "./baseSchemas.ts";
 import { ThreadId } from "./baseSchemas.ts";
 import {
   getProviderAttachmentLimitError,
@@ -37,6 +42,51 @@ export const ProviderUploadFeedbackResult = Schema.Struct({
   feedbackId: TrimmedNonEmptyString,
 });
 export type ProviderUploadFeedbackResult = typeof ProviderUploadFeedbackResult.Type;
+
+export const ProviderContextUsageReadInput = Schema.Struct({
+  threadId: ThreadId,
+});
+export type ProviderContextUsageReadInput = typeof ProviderContextUsageReadInput.Type;
+
+export const ProviderContextUsageItem = Schema.Struct({
+  label: Schema.String.check(Schema.isMaxLength(512)),
+  tokens: NonNegativeInt,
+});
+export type ProviderContextUsageItem = typeof ProviderContextUsageItem.Type;
+
+export const ProviderContextUsageCategoryKind = Schema.Literals(["used", "free", "buffer"]);
+export type ProviderContextUsageCategoryKind = typeof ProviderContextUsageCategoryKind.Type;
+
+/** `id` is the provider's stable category id; clients translate known ids and fall back to `name`. */
+export const ProviderContextUsageCategory = Schema.Struct({
+  id: Schema.String.check(Schema.isMaxLength(128)),
+  name: Schema.String.check(Schema.isMaxLength(256)),
+  kind: ProviderContextUsageCategoryKind,
+  tokens: NonNegativeInt,
+  items: Schema.Array(ProviderContextUsageItem).check(Schema.isMaxLength(50)),
+});
+export type ProviderContextUsageCategory = typeof ProviderContextUsageCategory.Type;
+
+export const ProviderContextUsageResult = Schema.Struct({
+  totalTokens: NonNegativeInt,
+  maxTokens: NonNegativeInt,
+  autoCompactThreshold: Schema.optional(NonNegativeInt),
+  categories: Schema.Array(ProviderContextUsageCategory).check(Schema.isMaxLength(32)),
+  readAt: IsoDateTime,
+});
+export type ProviderContextUsageResult = typeof ProviderContextUsageResult.Type;
+
+export class ProviderContextUsageError extends Schema.TaggedError<ProviderContextUsageError>()(
+  "ProviderContextUsageError",
+  {
+    threadId: ThreadId,
+    detail: Schema.String,
+  },
+) {
+  override get message(): string {
+    return this.detail;
+  }
+}
 
 const McpServerName = TrimmedNonEmptyString.check(Schema.isMaxLength(256));
 

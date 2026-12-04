@@ -316,7 +316,20 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
           ) : null,
           context:
             visible.context && props.usage.contextWindow ? (
-              <ThreadDetailsContext usage={props.usage.contextWindow} />
+              <ThreadDetailsContext
+                usage={props.usage.contextWindow}
+                {...(props.draftId
+                  ? {}
+                  : {
+                      breakdown: {
+                        environmentId: props.environmentId,
+                        threadId: props.threadId,
+                        usedTokens: props.usage.contextWindow.usedTokens,
+                        isCompacting: props.usage.isCompacting,
+                        onCompact: props.usage.onCompact,
+                      },
+                    })}
+              />
             ) : null,
           machineLoad: visible.machineLoad ? (
             <ThreadDetailsMachineLoad environmentId={props.environmentId} />

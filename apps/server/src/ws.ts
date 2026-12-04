@@ -102,6 +102,7 @@ import {
   ProjectSearchEntriesError,
   ProjectWriteFileError,
   ProjectMutationError,
+  ProviderContextUsageError,
   ProviderUploadFeedbackError,
   ProviderSetupError,
   RelayClientInstallFailedError,
@@ -349,6 +350,7 @@ const isProviderUploadFeedbackError = Schema.is(ProviderUploadFeedbackError);
 const isOrchestratorThreadAlreadyExistsError = Schema.is(
   Orchestrator.OrchestratorThreadAlreadyExistsError,
 );
+const isProviderContextUsageError = Schema.is(ProviderContextUsageError);
 
 const resolveDiscoveryForConfig = <A, E, R>(
   discovery: Effect.Effect<A, E, R>,
@@ -3442,6 +3444,44 @@ export const layerWsRpc = (
         [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
         [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
         [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),
+=======
+        [WS_METHODS.providerContextUsageRead]: Effect.fnUntraced(
+          function* (input) {
+            const fail = (detail: string) =>
+              new ProviderContextUsageError({ threadId: input.threadId, detail });
+            const projection = yield* threadManagement.getThreadRecords(input.threadId, [
+              "providerThreads",
+            ]);
+            const providerThread =
+              projection.providerThreads.find(
+                (candidate) => candidate.id === projection.thread.activeProviderThreadId,
+              ) ?? projection.providerThreads.at(-1);
+            const providerSessionId = providerThread?.providerSessionId ?? null;
+            if (providerThread === undefined || providerSessionId === null) {
+              return yield* fail("No provider session has run in this thread yet.");
+            }
+            const runtime = Option.getOrNull(yield* providerSessionsV2.get(providerSessionId));
+            if (runtime === null) {
+              return yield* fail("The provider session is no longer running.");
+            }
+            if (runtime.readContextUsage === undefined) {
+              return yield* fail(`Provider '${runtime.driver}' reports only context totals.`);
+            }
+            const usage = yield* runtime.readContextUsage({ providerThread });
+            return { ...usage, readAt: DateTime.formatIso(yield* DateTime.now) };
+          },
+          (effect, input) =>
+            effect.pipe(
+              Effect.mapError((cause) =>
+                isProviderContextUsageError(cause)
+                  ? cause
+                  : new ProviderContextUsageError({
+                      threadId: input.threadId,
+                      detail: "Couldn't read the context usage.",
+                    }),
+              ),
+            ),
+        ),
         [WS_METHODS.providerUploadFeedback]:
           /* Request instrumentation already owns the span; keep this helper in that context. */
           Effect.fnUntraced(
