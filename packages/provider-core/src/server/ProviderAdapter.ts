@@ -34,7 +34,10 @@ import {
   OrchestrationV2Subagent,
   OrchestrationV2TurnItem,
 } from "@t3tools/contracts/orchestrationV2";
-import { ProviderMcpSignInError } from "@t3tools/contracts/provider";
+import {
+  type ProviderContextUsageResult,
+  ProviderMcpSignInError,
+} from "@t3tools/contracts/provider";
 import { ProviderDriverKind, ProviderInstanceId } from "@t3tools/contracts/providerInstance";
 import {
   ProviderApprovalDecision,
@@ -1144,6 +1147,10 @@ export interface ProviderAdapterSessionRuntime {
     readonly providerThread: OrchestrationV2ProviderThread;
     readonly reason?: string;
   }) => Effect.Effect<{ readonly feedbackId: string }, ProviderAdapterError>;
+  /** Absent when the agent reports only context totals, not a per-category breakdown. */
+  readonly readContextUsage?: (input: {
+    readonly providerThread: OrchestrationV2ProviderThread;
+  }) => Effect.Effect<Omit<ProviderContextUsageResult, "readAt">, ProviderAdapterError>;
   /** Absent means non-interactive apps with plain tool rows. */
   readonly mcpApps?: ProviderAdapterMcpApps;
   /** Absent when the agent has no way to sign an MCP server in. */

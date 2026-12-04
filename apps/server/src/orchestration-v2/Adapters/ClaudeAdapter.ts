@@ -12,6 +12,7 @@ import {
   offerablePromptSuggestion,
 } from "@t3tools/provider-core/server/promptSuggestion";
 import { claudeTaskOutputRoot, tailClaudeTaskOutput } from "./ClaudeTaskOutputTail.ts";
+import { toContextUsageResult } from "./ClaudeContextUsage.ts";
 import {
   commandDescription,
   dynamicToolTitle,
@@ -2550,6 +2551,11 @@ export const makeClaudeQueryRunner = (
             ),
           ),
         hasListeningServer: portDiscovery.hasAgentServerForThreads(new Set([input.threadId])),
+        // Summary answers from local estimates; full would call the token-count API per category.
+        getContextUsage: Effect.tryPromise({
+          try: () => queryRuntime.getContextUsage({ detail: "summary" }),
+          catch: (cause) => queryRunnerError(cause, "getContextUsage"),
+        }),
         mcpServerStatus: Effect.tryPromise({
           try: async () => {
             const statuses = await queryRuntime.mcpServerStatus();
@@ -19344,6 +19350,22 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
             );
             if (live === undefined) return;
             yield* applySessionTitle(live.query, live.nativeThreadId, title);
+          }),
+          readContextUsage: Effect.fn("ClaudeAdapter.readContextUsage")(function* ({
+            providerThread,
+          }) {
+            const liveQuery = yield* liveQueryForThread(providerThread);
+            const usage = yield* liveQuery.query.getContextUsage.pipe(
+              Effect.mapError(
+                (cause) =>
+                  new ProviderAdapter.ProviderAdapterProtocolError({
+                    driver: CLAUDE_PROVIDER,
+                    detail: "Claude couldn't report its context usage",
+                    cause,
+                  }),
+              ),
+            );
+            return toContextUsageResult(usage);
           }),
           mcpSignIn: {
             start: Effect.fn("ClaudeAdapter.mcpSignIn.start")(function* ({

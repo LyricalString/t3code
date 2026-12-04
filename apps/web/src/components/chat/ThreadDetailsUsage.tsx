@@ -22,7 +22,7 @@ import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
-import { useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -46,6 +46,7 @@ import { formatContextWindowCompactionMessage } from "./compaction.logic";
 import { ProviderInstanceIcon } from "./ProviderInstanceIcon";
 import { ThreadDetailsControl } from "./ThreadDetailsControl";
 import { THREAD_DETAILS_PANEL_CHEVRON_CLASS } from "./threadDetailsPanelStyles";
+import { ContextUsageGrid, useLiveContextUsage } from "./ContextUsageGrid";
 import { ThreadDetailsSection } from "./ThreadDetailsSection";
 import {
   nextPoolReset,
@@ -72,6 +73,9 @@ export interface ThreadDetailsUsageInput {
   readonly model: string | null;
   readonly sources: UsageLimitSourceSnapshots;
   readonly contextWindow: ContextWindowSnapshot | null;
+  readonly isCompacting: boolean;
+  /** Null while the thread can't compact right now. */
+  readonly onCompact: (() => void) | null;
 }
 
 export type UsageTone = "error" | "warning" | null;
@@ -92,7 +96,7 @@ export function ThreadDetailsUsage({
   model,
   sources,
   cwd,
-}: Omit<ThreadDetailsUsageInput, "contextWindow"> & {
+}: Omit<ThreadDetailsUsageInput, "contextWindow" | "isCompacting" | "onCompact"> & {
   readonly environmentId: EnvironmentId;
   readonly cwd: string | null;
 }) {
@@ -346,7 +350,63 @@ function UsageAccessRow({
 }
 
 /** The thread's context window. The bar fills as context is used; the tick marks auto-compaction. */
-export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowSnapshot }) {
+export function ThreadDetailsContext({
+  usage,
+  breakdown,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  /** Absent for drafts, which have no agent session to ask. */
+  readonly breakdown?: ThreadContextBreakdown;
+}) {
+  return breakdown ? (
+    <LiveThreadDetailsContext usage={usage} breakdown={breakdown} />
+  ) : (
+    <ThreadDetailsContextBody usage={usage} />
+  );
+}
+
+type ThreadContextBreakdown = Parameters<typeof useLiveContextUsage>[0] &
+  Omit<ComponentProps<typeof ContextUsageGrid>, "usage">;
+
+/** Once the agent reports its own window, the bar uses it too so both always add up. */
+function LiveThreadDetailsContext({
+  usage,
+  breakdown,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly breakdown: ThreadContextBreakdown;
+}) {
+  const live = useLiveContextUsage(breakdown);
+  if (live === null) return <ThreadDetailsContextBody usage={usage} />;
+  const usedPercentage = Math.min(100, (live.totalTokens / live.maxTokens) * 100);
+  return (
+    <ThreadDetailsContextBody
+      usage={{
+        ...usage,
+        usedTokens: live.totalTokens,
+        maxTokens: live.maxTokens,
+        usedPercentage,
+        remainingTokens: Math.max(0, live.maxTokens - live.totalTokens),
+        remainingPercentage: 100 - usedPercentage,
+        autoCompactThreshold: live.autoCompactThreshold ?? null,
+      }}
+    >
+      <ContextUsageGrid
+        usage={live}
+        isCompacting={breakdown.isCompacting}
+        onCompact={breakdown.onCompact}
+      />
+    </ThreadDetailsContextBody>
+  );
+}
+
+function ThreadDetailsContextBody({
+  usage,
+  children,
+}: {
+  readonly usage: ContextWindowSnapshot;
+  readonly children?: ReactNode;
+}) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
   const used =
     maxTokens !== null && usage.usedPercentage !== null
@@ -438,6 +498,7 @@ export function ThreadDetailsContext({ usage }: { readonly usage: ContextWindowS
           }
         />
       </div>
+      {children}
     </ThreadDetailsSection>
   );
 }
