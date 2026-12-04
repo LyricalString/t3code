@@ -30,6 +30,7 @@ import { isTrailingDoubleClick } from "../Sidebar.logic";
 import { Badge } from "../ui/badge";
 import { MiddleTruncate } from "../ui/middle-truncate";
 import { toastManager } from "../ui/toast";
+import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { readLocalApi } from "~/localApi";
 import { useProjects } from "../../state/entities";
@@ -65,6 +66,8 @@ interface ChatHeaderProps {
   onNewThreadInProject: () => void;
   onOpenProjectSettings?: (() => void) | undefined;
   onFindInThread?: ((threadRef: ScopedThreadRef) => void) | undefined;
+  threadView?: "chat" | "trace" | undefined;
+  onThreadViewChange?: ((view: "chat" | "trace") => void) | undefined;
 }
 
 function resolveRenameCommit(input: {
@@ -90,6 +93,8 @@ export const ChatHeader = memo(function ChatHeader({
   onNewThreadInProject,
   onOpenProjectSettings,
   onFindInThread,
+  threadView,
+  onThreadViewChange,
 }: ChatHeaderProps) {
   const gt = useGT();
   const projects = useProjects();
@@ -427,6 +432,24 @@ export const ChatHeader = memo(function ChatHeader({
           ) : null}
         </WorkspaceBreadcrumbItem>
       </WorkspaceBreadcrumb>
+      {threadView !== undefined && onThreadViewChange !== undefined ? (
+        <ToggleGroup
+          aria-label={gt`Thread view`}
+          className="shrink-0"
+          value={[threadView]}
+          onValueChange={(value) => {
+            const next = value[0];
+            if (next === "chat" || next === "trace") onThreadViewChange(next);
+          }}
+        >
+          <Toggle value="chat">
+            <T>Chat</T>
+          </Toggle>
+          <Toggle value="trace">
+            <T>Trace</T>
+          </Toggle>
+        </ToggleGroup>
+      ) : null}
       {isServerThread ? <GuestShareIndicator threadRef={activeThreadRef} /> : null}
     </div>
   );
