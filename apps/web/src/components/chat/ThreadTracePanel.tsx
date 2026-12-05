@@ -1,26 +1,37 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId, OrchestrationV2RunStatus, ScopedThreadRef } from "@t3tools/contracts";
+import { useNavigate } from "@tanstack/react-router";
+import type {
+  EnvironmentId,
+  OrchestrationV2RunStatus,
+  ScopedThreadRef,
+  ThreadId,
+} from "@t3tools/contracts";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
-import { T, msg, part, plural, useGT, useLocale, useMessages, type Msg } from "gt-react";
+import { T, msg, useGT, useLocale, useMessages, type Msg } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
-import { useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { useThreadVisibleTurnItems } from "../../state/entities";
+import { useThreadStructures, useThreadVisibleTurnItems } from "../../state/entities";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   deriveThreadTrace,
+  distinctLabels,
+  foldedAxis,
+  IDLE_GAP_MS,
   isFailedStatus,
   traceProjectionIsLive,
-  distinctLabels,
-  IDLE_GAP_MS,
   traceSinks,
   turnActivity,
+  turnLanes,
+  type FoldedAxis,
   type TraceCategory,
   type TraceMeasure,
   type TraceRow,
@@ -30,7 +41,8 @@ import {
 
 const neverSubscribe = () => () => {};
 const serverSnapshot = () => 0;
-const STEP_PAGE = 80;
+const LANE_PAGE = 10;
+const AGENT_SINKS = 5;
 const SINK_PAGE = 8;
 const SINK_STEPS = 10;
 
@@ -145,7 +157,7 @@ function initialMeasure(trace: ThreadTrace): TraceMeasure {
 }
 
 function measureValue(row: TraceRow, measure: TraceMeasure): number | null {
-  if (measure === "time") return row.durationMs;
+  if (measure === "time") return row.activeMs;
   if (measure === "tokens") return row.tokens;
   return row.costUsd;
 }
@@ -209,7 +221,25 @@ export function ThreadTracePanel({
   const gt = useGT();
   const resolve = useMessages();
   const locale = useLocale();
-  const live = projection !== null && traceProjectionIsLive(projection);
+  // Only delegated children have runs of their own; follow-ups reuse one child thread.
+  const childRefs = [
+    ...new Map(
+      (projection?.subagents ?? []).flatMap((agent) => {
+        if (agent.origin !== "app_owned") return [];
+        const ref = agent.remoteChild
+          ? scopeThreadRef(agent.remoteChild.environmentId, agent.remoteChild.threadId)
+          : agent.childThreadId
+            ? scopeThreadRef(environmentId, agent.childThreadId)
+            : null;
+        return ref ? [[`${ref.environmentId}:${ref.threadId}`, ref] as const] : [];
+      }),
+    ).values(),
+  ];
+  const childStructures = useThreadStructures(childRefs);
+  const live =
+    projection !== null &&
+    (traceProjectionIsLive(projection) ||
+      childStructures.some((child) => child.projection && traceProjectionIsLive(child.projection)));
   const tick = useSyncExternalStore(
     live ? secondTick.subscribe : neverSubscribe,
     secondTick.getSnapshot,
@@ -218,10 +248,22 @@ export function ThreadTracePanel({
   const nowMs = toServerClock(environmentId, tick);
   const prices =
     useAtomValue(serverEnvironment.settingsValueAtom(environmentId))?.usagePriceOverrides ?? null;
+  const children = new Map(
+    childStructures.flatMap((child) =>
+      child.projection === null || child.projection.runs.length === 0
+        ? []
+        : [
+            [
+              child.threadId as string,
+              deriveThreadTrace(child.projection, nowMs, resolve, prices, workspaceRoot),
+            ] as const,
+          ],
+    ),
+  );
   const trace =
     projection === null
       ? null
-      : deriveThreadTrace(projection, nowMs, resolve, prices, workspaceRoot);
+      : deriveThreadTrace(projection, nowMs, resolve, prices, workspaceRoot, children);
   const [pickedMeasure, setMeasure] = useState<TraceMeasure | null>(null);
   const [toggledTurns, setOpenTurns] = useState<ReadonlySet<string> | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -260,12 +302,33 @@ export function ThreadTracePanel({
         : which === "tokens"
           ? formatTokens(value)
           : formatUsd(value, locale);
+  // A child thread's spend counts once, however many tasks were sent to it.
+  const delegated = [
+    ...new Map(
+      trace.agents.flatMap((agent) =>
+        agent.delegated && agent.thread
+          ? [[`${agent.thread.environmentId ?? ""}:${agent.thread.threadId}`, agent] as const]
+          : [],
+      ),
+    ).values(),
+  ];
+  const sumKnown = (values: ReadonlyArray<number | null>) =>
+    values.some((value) => value !== null)
+      ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
+      : null;
+  const totalCost = sumKnown([trace.costUsd, ...delegated.map((agent) => agent.costUsd)]);
+  const totalTokens = sumKnown([trace.tokens, ...delegated.map((agent) => agent.tokens)]);
+  const quietMs = trace.durationMs - trace.activeMs;
 
   const summaryParts =
     measure === "time"
-      ? timeStack(trace.timeParts, resolve)
+      ? timeStack(
+          trace.timeParts.filter((entry) => entry.category !== "idle"),
+          resolve,
+        )
       : usageStack(measure === "tokens" ? trace.usage : trace.costParts, resolve);
   const summaryTotal = summaryParts.reduce((sum, entry) => sum + entry.value, 0);
+  const select = (id: string) => setSelectedId((previous) => (previous === id ? null : id));
 
   const toggleTurn = (id: string) =>
     setOpenTurns(() => {
@@ -277,82 +340,87 @@ export function ThreadTracePanel({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)">
-      <div className="border-b border-border/50">
-        <div className="mx-auto flex w-full max-w-[46rem] flex-wrap items-center gap-x-3 gap-y-1.5 px-3 py-2">
-          <ToggleGroup
-            aria-label={gt`Trace measure`}
-            className="shrink-0"
-            value={[measure]}
-            onValueChange={(value) => {
-              const next = value[0];
-              if (next === "time" || next === "tokens" || next === "cost") setMeasure(next);
-            }}
-          >
-            <Toggle value="time">
-              <T>Time</T>
-            </Toggle>
-            <Toggle value="tokens">
-              <T>Tokens</T>
-            </Toggle>
-            <Toggle value="cost">
-              <T>Cost</T>
-            </Toggle>
-          </ToggleGroup>
-          <div className="ms-auto flex min-w-0 flex-wrap items-center gap-x-2 text-2xs text-muted-foreground tabular-nums">
-            <span>
-              {gt`${plural(
-                { count: trace.turnCount },
-                {
-                  one: part`${{ count: trace.turnCount }} turn`,
-                  other: part`${{ count: trace.turnCount }} turns`,
-                },
-              )}`}
-            </span>
-            <span aria-hidden>·</span>
-            <span>{formatDuration(trace.durationMs, resolve)}</span>
-            {trace.tokens !== null ? (
-              <>
-                <span aria-hidden>·</span>
-                <span>{gt`${{ tokens: formatTokens(trace.tokens) }} tokens`}</span>
-              </>
-            ) : null}
-            {trace.costUsd !== null ? (
-              <>
-                <span aria-hidden>·</span>
-                <span>{formatUsd(trace.costUsd, locale)}</span>
-              </>
-            ) : null}
-          </div>
-        </div>
-      </div>
-
       <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-[46rem] px-3 py-3">
-          <section className="mb-4">
-            {summaryTotal > 0 ? (
-              <>
-                <StackedBar parts={summaryParts} className="h-3" />
-                <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted-foreground tabular-nums">
-                  {summaryParts.map((entry) => (
-                    <li key={entry.key} className="flex items-center gap-1.5">
-                      <span aria-hidden className={cn("size-2 rounded-xs", entry.tone)} />
-                      <span className="text-foreground/80">{entry.label}</span>
-                      <span>{formatValue(entry.value, measure)}</span>
-                      <span className="text-muted-foreground/60">
-                        {formatPercent(entry.value / summaryTotal, 0)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : null}
+          <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-6">
+            <Stat label={gt`Active time`} value={formatDuration(trace.activeMs, resolve)}>
+              {quietMs > IDLE_GAP_MS
+                ? gt`+${{ quiet: formatDuration(roundQuiet(quietMs), resolve) }} quiet`
+                : null}
+            </Stat>
+            <Stat label={gt`Cost`} value={totalCost === null ? "-" : formatUsd(totalCost, locale)}>
+              {delegated.length > 0 && totalCost !== null && trace.costUsd !== null
+                ? gt`${{ own: formatUsd(trace.costUsd, locale) }} here`
+                : null}
+            </Stat>
+            <Stat
+              label={gt`Tokens`}
+              value={totalTokens === null ? "-" : formatTokens(totalTokens)}
+            />
+            <Stat label={gt`Turns`} value={String(trace.turnCount)} />
+            <Stat label={gt`Tool calls`} value={String(trace.stepCount)}>
+              {trace.failedCount > 0 ? (
+                <span className="text-destructive">{gt`${{ count: trace.failedCount }} failed`}</span>
+              ) : null}
+            </Stat>
+            <Stat label={gt`Sub-agents`} value={String(trace.agents.length)}>
+              {delegated.length > 0 ? gt`${{ count: delegated.length }} delegated` : null}
+            </Stat>
+          </dl>
+
+          <div className="mb-3 flex items-center gap-3">
+            <ToggleGroup
+              aria-label={gt`Trace measure`}
+              className="shrink-0"
+              value={[measure]}
+              onValueChange={(value) => {
+                const next = value[0];
+                if (next === "time" || next === "tokens" || next === "cost") setMeasure(next);
+              }}
+            >
+              <Toggle value="time">
+                <T>Time</T>
+              </Toggle>
+              <Toggle value="tokens">
+                <T>Tokens</T>
+              </Toggle>
+              <Toggle value="cost">
+                <T>Cost</T>
+              </Toggle>
+            </ToggleGroup>
             <MeasureNote trace={trace} measure={measure} locale={locale} />
-          </section>
+          </div>
+
+          {summaryTotal > 0 ? (
+            <section className="mb-5">
+              <StackedBar parts={summaryParts} className="h-3" />
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-muted-foreground tabular-nums">
+                {summaryParts.map((entry) => (
+                  <li key={entry.key} className="flex items-center gap-1.5">
+                    <span aria-hidden className={cn("size-2 rounded-xs", entry.tone)} />
+                    <span className="text-foreground/80">{entry.label}</span>
+                    <span>{formatValue(entry.value, measure)}</span>
+                    <span className="text-muted-foreground/60">
+                      {formatPercent(entry.value / summaryTotal, 0)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
+
+          <AgentsSection
+            trace={trace}
+            measure={measure}
+            formatValue={formatValue}
+            environmentId={environmentId}
+            resolve={resolve}
+          />
 
           <TimeSinks
             trace={trace}
             selectedId={selectedId}
-            onSelect={(id) => setSelectedId((previous) => (previous === id ? null : id))}
+            onSelect={select}
             threadRef={threadRef}
             measure={measure}
             locale={locale}
@@ -367,6 +435,8 @@ export function ThreadTracePanel({
             {turns.map((turn, index) => {
               const open = openTurns.has(turn.id);
               const steps = stepsByTurn.get(turn.turnId) ?? [];
+              const direct = steps.filter((step) => step.parentId === turn.id);
+              const axis = foldedAxis(turn, direct);
               const value = measureValue(turn, measure);
               const width = maxValue > 0 && value !== null ? value / maxValue : 0;
               const failed = isFailedStatus(turn.status);
@@ -414,7 +484,8 @@ export function ThreadTracePanel({
                     <span className="flex w-full items-center ps-13">
                       <TurnBar
                         turn={turn}
-                        steps={steps}
+                        steps={direct}
+                        axis={axis}
                         measure={measure}
                         width={width}
                         resolve={resolve}
@@ -422,10 +493,11 @@ export function ThreadTracePanel({
                     </span>
                   </button>
                   {open ? (
-                    <TurnSteps
-                      steps={steps}
+                    <TurnWaterfall
+                      steps={direct}
+                      axis={axis}
                       selectedId={selectedId}
-                      onSelect={(id) => setSelectedId((previous) => (previous === id ? null : id))}
+                      onSelect={select}
                       threadRef={threadRef}
                       measure={measure}
                       locale={locale}
@@ -443,6 +515,26 @@ export function ThreadTracePanel({
   );
 }
 
+function Stat({
+  label,
+  value,
+  children,
+}: {
+  readonly label: string;
+  readonly value: string;
+  readonly children?: ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 flex-col gap-0.5 bg-background px-3 py-2">
+      <dt className="truncate text-3xs font-medium tracking-wide text-muted-foreground uppercase">
+        {label}
+      </dt>
+      <dd className="truncate text-sm font-semibold text-foreground tabular-nums">{value}</dd>
+      <dd className="h-3.5 truncate text-3xs text-muted-foreground tabular-nums">{children}</dd>
+    </div>
+  );
+}
+
 function MeasureNote({
   trace,
   measure,
@@ -452,9 +544,17 @@ function MeasureNote({
   readonly measure: TraceMeasure;
   readonly locale: string;
 }) {
+  const gt = useGT();
+  if (measure === "time") {
+    return (
+      <p className="min-w-0 text-2xs text-muted-foreground">
+        {gt`Active time leaves out stretches of ${{ minutes: IDLE_GAP_MS / 60_000 }}+ minutes with nothing running.`}
+      </p>
+    );
+  }
   if (measure === "tokens" && trace.tokens === null) {
     return (
-      <p className="text-2xs text-muted-foreground">
+      <p className="min-w-0 text-2xs text-muted-foreground">
         <T>This provider doesn't report token usage for its turns.</T>
       </p>
     );
@@ -462,7 +562,7 @@ function MeasureNote({
   if (measure !== "cost" || trace.costUsd !== null) return null;
   if (trace.reportedCost !== null) {
     return (
-      <p className="text-2xs text-muted-foreground">
+      <p className="min-w-0 text-2xs text-muted-foreground">
         <T>
           The provider reports one total for the conversation. Set a price for this model on the
           Usage page to see each turn.
@@ -476,7 +576,7 @@ function MeasureNote({
     );
   }
   return (
-    <p className="text-2xs text-muted-foreground">
+    <p className="min-w-0 text-2xs text-muted-foreground">
       {trace.tokens === null ? (
         <T>This provider doesn't report token usage for its turns.</T>
       ) : (
@@ -486,6 +586,198 @@ function MeasureNote({
         </T>
       )}
     </p>
+  );
+}
+
+function AgentsSection({
+  trace,
+  measure,
+  formatValue,
+  environmentId,
+  resolve,
+}: {
+  readonly trace: ThreadTrace;
+  readonly measure: TraceMeasure;
+  readonly formatValue: (value: number | null, which: TraceMeasure) => string | null;
+  readonly environmentId: EnvironmentId;
+  readonly resolve: MessageResolver;
+}) {
+  const gt = useGT();
+  const navigate = useNavigate();
+  const [openId, setOpenId] = useState<string | null>(null);
+  if (trace.agents.length === 0) return null;
+  const pick = (time: number | null, tokens: number | null, cost: number | null) =>
+    measure === "time" ? time : measure === "tokens" ? tokens : cost;
+  const own = pick(trace.activeMs, trace.tokens, trace.costUsd);
+  const agents = trace.agents
+    .map((agent) => ({ agent, value: pick(agent.activeMs, agent.tokens, agent.costUsd) }))
+    .sort((left, right) => (right.value ?? -1) - (left.value ?? -1));
+  const biggest = Math.max(own ?? 0, ...agents.map((entry) => entry.value ?? 0));
+  const rowClass =
+    "grid min-h-9 w-full grid-cols-[minmax(0,1fr)_6rem_4.5rem] items-center gap-x-3 rounded-sm px-2 py-1 text-start text-xs outline-none";
+  const bar = (value: number | null, tone: string) => (
+    <span aria-hidden className="h-2 rounded-xs bg-muted/40">
+      {value !== null && biggest > 0 ? (
+        <span
+          className={cn("block h-full min-w-0.5 rounded-xs", tone)}
+          style={{ width: `${(value / biggest) * 100}%` }}
+        />
+      ) : null}
+    </span>
+  );
+  return (
+    <section className="mb-5">
+      <h3 className="mb-1 px-2 text-xs font-medium text-foreground">
+        <T>Who spent it</T>
+      </h3>
+      <ul className="flex flex-col">
+        <li className={rowClass}>
+          <span className="flex min-w-0 flex-col">
+            <span className="truncate font-medium text-foreground">
+              <T>This thread</T>
+            </span>
+            <span className="truncate text-3xs text-muted-foreground">
+              {gt`${{ count: trace.turnCount }} turns, including sub-agents that run inside it`}
+            </span>
+          </span>
+          {bar(own, CATEGORY_STYLES.model.tone)}
+          <span className="text-end text-2xs font-medium text-foreground tabular-nums">
+            {formatValue(own, measure) ?? "-"}
+          </span>
+        </li>
+        {agents.map(({ agent, value }) => {
+          const open = openId === agent.id;
+          const failed = isFailedStatus(agent.status);
+          const meta = [
+            agent.model,
+            agent.delegated ? gt`own thread` : gt`inside this thread`,
+            agent.stepCount > 0 ? gt`${{ count: agent.stepCount }} tool calls` : null,
+          ].filter((entry) => entry !== null);
+          return (
+            <li key={agent.id}>
+              <button
+                type="button"
+                aria-expanded={open}
+                className={cn(
+                  rowClass,
+                  "hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  open && "bg-accent/20",
+                )}
+                onClick={() => setOpenId(open ? null : agent.id)}
+              >
+                <span className="flex min-w-0 flex-col">
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "size-2 shrink-0 rounded-full",
+                        failed ? "bg-destructive" : CATEGORY_STYLES.subagent.tone,
+                      )}
+                    />
+                    <span className="min-w-0 truncate font-medium text-foreground">
+                      {agent.label}
+                    </span>
+                    {agent.live || failed ? (
+                      <span
+                        className={cn(
+                          "shrink-0 rounded-full px-1.5 text-3xs font-medium",
+                          failed
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted text-muted-foreground",
+                        )}
+                      >
+                        {statusLabel(agent.status, resolve)}
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className="truncate ps-3.5 text-3xs text-muted-foreground">
+                    {meta.join(" · ")}
+                  </span>
+                </span>
+                {bar(value, failed ? "bg-destructive" : CATEGORY_STYLES.subagent.tone)}
+                <span className="text-end text-2xs font-medium text-foreground tabular-nums">
+                  {formatValue(value, measure) ?? "-"}
+                </span>
+              </button>
+              {open ? (
+                <div className="mb-2 ms-4 flex flex-col gap-2 border-s border-border/60 py-1 ps-3 text-2xs">
+                  {agent.task ? <p className="text-foreground/85">{agent.task}</p> : null}
+                  <p className="flex flex-wrap gap-x-3 text-muted-foreground tabular-nums">
+                    <span>{formatValue(agent.activeMs, "time") ?? "-"}</span>
+                    <span>
+                      {agent.tokens === null
+                        ? "-"
+                        : gt`${{ tokens: formatTokens(agent.tokens) }} tokens`}
+                    </span>
+                    <span>
+                      {formatValue(agent.costUsd, "cost") ??
+                        (agent.delegated ? "-" : gt`cost counted in this thread`)}
+                    </span>
+                  </p>
+                  {agent.sinks.length > 0 ? (
+                    <ul className="flex flex-col gap-0.5">
+                      {agent.sinks.slice(0, AGENT_SINKS).map((sink) => (
+                        <li
+                          key={sink.key}
+                          className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-3"
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              aria-hidden
+                              className={cn(
+                                "size-2 shrink-0 rounded-xs",
+                                CATEGORY_STYLES[sink.category].tone,
+                              )}
+                            />
+                            <span
+                              className={cn(
+                                "min-w-0 truncate text-foreground/85",
+                                sink.category === "command" && "font-mono",
+                              )}
+                            >
+                              {sink.label}
+                            </span>
+                            {sink.count > 1 ? (
+                              <span className="shrink-0 text-muted-foreground tabular-nums">
+                                ×{sink.count}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="text-end text-muted-foreground tabular-nums">
+                            {formatDuration(sink.totalMs, resolve)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                  {agent.thread && agent.delegated ? (
+                    <button
+                      type="button"
+                      className="self-start rounded-sm text-2xs font-medium text-primary hover:underline"
+                      onClick={() => {
+                        const thread = agent.thread;
+                        if (thread === null) return;
+                        void navigate({
+                          to: "/$environmentId/$threadId",
+                          params: buildThreadRouteParams(
+                            scopeThreadRef(
+                              (thread.environmentId as EnvironmentId | null) ?? environmentId,
+                              thread.threadId as ThreadId,
+                            ),
+                          ),
+                        });
+                      }}
+                    >
+                      <T>Open its thread</T>
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -499,7 +791,7 @@ function TurnMetrics({
   readonly formatValue: (value: number | null, which: TraceMeasure) => string | null;
 }) {
   const cells: ReadonlyArray<readonly [TraceMeasure, number | null]> = [
-    ["time", turn.durationMs],
+    ["time", turn.activeMs],
     ["tokens", turn.tokens],
     ["cost", turn.costUsd],
   ];
@@ -521,22 +813,35 @@ function TurnMetrics({
   );
 }
 
+function Breaks({ axis }: { readonly axis: FoldedAxis | null }) {
+  return axis?.breaks.map((cut) => (
+    <span
+      key={`${cut.at}-${cut.ms}`}
+      aria-hidden
+      className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-background"
+      style={{ left: `${cut.at * 100}%` }}
+    />
+  ));
+}
+
 function TurnBar({
   turn,
   steps,
+  axis,
   measure,
   width,
   resolve,
 }: {
   readonly turn: TraceRow;
   readonly steps: readonly TraceRow[];
+  readonly axis: FoldedAxis | null;
   readonly measure: TraceMeasure;
   readonly width: number;
   readonly resolve: MessageResolver;
 }) {
   if (!(width > 0)) return <span aria-hidden className="h-3" />;
   const style = { width: `${Math.max(width * 100, 0.75)}%` };
-  if (measure !== "time") {
+  if (measure !== "time" || axis === null) {
     return (
       <span className="block h-3" style={style}>
         <StackedBar
@@ -552,7 +857,7 @@ function TurnBar({
       className={cn("relative block h-3 overflow-hidden rounded-sm", CATEGORY_STYLES.model.tone)}
       style={style}
     >
-      {turnActivity(turn, steps).map((segment, index) => (
+      {turnActivity(steps, axis).map((segment, index) => (
         <span
           // oxlint-disable-next-line react/no-array-index-key -- segments have no identity; parallel steps share a start
           key={index}
@@ -563,12 +868,14 @@ function TurnBar({
           style={{ left: `${segment.start * 100}%`, width: `${segment.size * 100}%` }}
         />
       ))}
+      <Breaks axis={axis} />
     </span>
   );
 }
 
-function TurnSteps({
+function TurnWaterfall({
   steps,
+  axis,
   selectedId,
   onSelect,
   threadRef,
@@ -577,6 +884,7 @@ function TurnSteps({
   resolve,
 }: {
   readonly steps: readonly TraceRow[];
+  readonly axis: FoldedAxis | null;
   readonly selectedId: string | null;
   readonly onSelect: (id: string) => void;
   readonly threadRef: ScopedThreadRef | null;
@@ -585,34 +893,119 @@ function TurnSteps({
   readonly resolve: MessageResolver;
 }) {
   const gt = useGT();
-  const [limit, setLimit] = useState(STEP_PAGE);
-  if (steps.length === 0) {
+  const [limit, setLimit] = useState(LANE_PAGE);
+  const [openLane, setOpenLane] = useState<string | null>(null);
+  if (steps.length === 0 || axis === null) {
     return (
       <p className="px-9 pb-2 text-2xs text-muted-foreground/70">
         <T>No steps recorded for this turn.</T>
       </p>
     );
   }
-  const slowest = Math.max(0, ...steps.map((step) => step.durationMs ?? 0));
+  const { lanes, rest } = turnLanes(steps, axis, limit);
+  const quietMs = axis.breaks.reduce((sum, cut) => sum + cut.ms, 0);
+  const laneClass =
+    "grid h-6 w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_4.5rem] items-center gap-x-3 rounded-sm px-1 text-start text-2xs outline-none";
   return (
     <div className="mb-2 ms-6 border-s border-border/60 ps-2 pt-1">
-      <StepList
-        steps={steps.slice(0, limit)}
-        maxMs={slowest}
-        selectedId={selectedId}
-        onSelect={onSelect}
-        threadRef={threadRef}
-        measure={measure}
-        locale={locale}
-        resolve={resolve}
-      />
-      {steps.length > limit ? (
+      <div className={cn(laneClass, "h-5 text-3xs text-muted-foreground/70 tabular-nums")}>
+        <span>{gt`${{ count: steps.length }} steps in ${{ kinds: lanes.length + rest.length }} kinds`}</span>
+        <span className="flex justify-between">
+          <span>0</span>
+          {quietMs > 0 ? (
+            <span>{gt`${{ quiet: formatDuration(quietMs, resolve) }} quiet folded`}</span>
+          ) : null}
+          <span>{formatDuration(axis.totalMs, resolve)}</span>
+        </span>
+        <span />
+      </div>
+      {lanes.map((lane) => {
+        const open = openLane === lane.sink.key;
+        return (
+          <div key={lane.sink.key}>
+            <button
+              type="button"
+              aria-expanded={open}
+              className={cn(
+                laneClass,
+                "hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                open && "bg-accent/20",
+              )}
+              onClick={() => setOpenLane(open ? null : lane.sink.key)}
+            >
+              <span className="flex min-w-0 items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className={cn(
+                    "size-2 shrink-0 rounded-xs",
+                    CATEGORY_STYLES[lane.sink.category].tone,
+                  )}
+                />
+                <span
+                  className={cn(
+                    "min-w-0 truncate text-foreground/85",
+                    lane.sink.category === "command" && "font-mono",
+                  )}
+                >
+                  {lane.sink.label}
+                </span>
+                {lane.sink.count > 1 ? (
+                  <span className="shrink-0 text-muted-foreground tabular-nums">
+                    ×{lane.sink.count}
+                  </span>
+                ) : null}
+              </span>
+              <span aria-hidden className="relative h-3 overflow-hidden rounded-xs bg-muted/40">
+                {lane.marks.map((mark) => (
+                  <span
+                    key={mark.rowId}
+                    className={cn(
+                      "absolute inset-y-0 min-w-0.5 rounded-xs",
+                      mark.failed ? "bg-destructive" : CATEGORY_STYLES[lane.sink.category].tone,
+                    )}
+                    style={{ left: `${mark.start * 100}%`, width: `${mark.size * 100}%` }}
+                  />
+                ))}
+                <Breaks axis={axis} />
+              </span>
+              <span className="text-end whitespace-nowrap text-muted-foreground tabular-nums">
+                {formatDuration(lane.sink.totalMs, resolve)}
+              </span>
+            </button>
+            {open ? (
+              <div className="mb-1 ms-3 border-s border-border/60 ps-2">
+                <StepList
+                  steps={lane.sink.steps.slice(0, SINK_STEPS)}
+                  maxMs={lane.sink.steps[0]?.durationMs ?? 0}
+                  selectedId={selectedId}
+                  onSelect={onSelect}
+                  threadRef={threadRef}
+                  measure={measure}
+                  locale={locale}
+                  resolve={resolve}
+                />
+                {lane.sink.steps.length > SINK_STEPS ? (
+                  <p className="px-1 pt-1 text-3xs text-muted-foreground/70">
+                    {gt`Slowest ${{ shown: SINK_STEPS }} of ${{ count: lane.sink.steps.length }}`}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+      {rest.length > 0 ? (
         <button
           type="button"
           className="mt-1 rounded-sm px-1 text-2xs text-muted-foreground hover:text-foreground"
-          onClick={() => setLimit((previous) => previous + STEP_PAGE)}
+          onClick={() => setLimit((previous) => previous + LANE_PAGE)}
         >
-          {gt`Show more (${{ count: steps.length - limit }} left)`}
+          {gt`${{ count: rest.length }} more kinds, ${{
+            time: formatDuration(
+              rest.reduce((sum, sink) => sum + sink.totalMs, 0),
+              resolve,
+            ),
+          }}`}
         </button>
       ) : null}
     </div>
@@ -721,7 +1114,7 @@ function TimeSinks({
   const gt = useGT();
   const [showAll, setShowAll] = useState(false);
   const [openSink, setOpenSink] = useState<string | null>(null);
-  const gapSink = (category: "model" | "idle", label: string) => ({
+  const gapSink = (category: "model", label: string) => ({
     key: category,
     label,
     category,
@@ -731,12 +1124,11 @@ function TimeSinks({
     steps: [],
   });
   const sinks = [
-    ...traceSinks(trace.rows),
-    gapSink("model", gt`Model, between steps`),
-    gapSink(
-      "idle",
-      gt`Quiet, no activity recorded for ${{ minutes: IDLE_GAP_MS / 60_000 }}+ minutes`,
+    // "Who spent it" already ranks sub-agents.
+    ...traceSinks(trace.rows).filter(
+      (sink) => trace.agents.length === 0 || sink.category !== "subagent",
     ),
+    gapSink("model", gt`Model, between steps`),
   ]
     .filter((sink) => sink.totalMs > 0)
     .sort((left, right) => right.totalMs - left.totalMs);
@@ -919,4 +1311,10 @@ function Preview({ label, text }: { readonly label: string; readonly text: strin
       </pre>
     </div>
   );
+}
+
+// Quiet time is a rough scale; whole hours (or minutes) avoid "95h 53m 0s".
+function roundQuiet(ms: number): number {
+  const unit = ms >= 3_600_000 ? 3_600_000 : 60_000;
+  return Math.round(ms / unit) * unit;
 }
