@@ -3,6 +3,23 @@ import type { ProviderContextUsageCategory } from "@t3tools/contracts";
 export const CONTEXT_GRID_COLUMNS = 24;
 const CONTEXT_GRID_CELLS = CONTEXT_GRID_COLUMNS * 6;
 
+/** Used rows and their items largest first; free space and the compaction reserve stay at the end. */
+export function sortContextCategories(
+  categories: ReadonlyArray<ProviderContextUsageCategory>,
+): ReadonlyArray<ProviderContextUsageCategory> {
+  const used = categories.filter((category) => category.kind === "used");
+  const rest = categories.filter((category) => category.kind !== "used");
+  return [
+    ...used
+      .map((category) => ({
+        ...category,
+        items: category.items.toSorted((a, b) => b.tokens - a.tokens),
+      }))
+      .toSorted((a, b) => b.tokens - a.tokens),
+    ...rest,
+  ];
+}
+
 /** Each cell's category id, or null for free space: used rows first, the compaction reserve last. */
 export function allocateContextCells(
   categories: ReadonlyArray<ProviderContextUsageCategory>,
