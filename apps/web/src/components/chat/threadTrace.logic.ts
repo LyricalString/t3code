@@ -101,11 +101,6 @@ export interface TraceSpan {
   readonly size: number;
 }
 
-export interface TraceSegment extends TraceSpan {
-  readonly category: TraceCategory;
-  readonly failed: boolean;
-}
-
 /** A sub-agent with what it spent; a delegated one's cost and time come from its own thread. */
 export interface TraceAgent {
   readonly id: string;
@@ -412,7 +407,7 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** A command's program and subcommands, without flags, paths, quoted arguments, a leading `cd`, or variable setup. */
+/** A command's program and subcommands, without flags, paths, ids, quoted arguments, a leading `cd`, or variable setup. */
 export function commandHead(command: string): string {
   for (const segment of command.split(/\s*(?:&&|\|\||[|;])\s*/)) {
     if (/^cd(\s|$)/.test(segment)) continue;
@@ -421,6 +416,8 @@ export function commandHead(command: string): string {
   }
   return command;
 }
+
+const ID_LIKE = /^(?:\d+|[0-9a-f]{7,}|[A-Za-z]{0,3}\d+(?:-\d+)+)$/i;
 
 function segmentHead(segment: string): string {
   const words: string[] = [];
@@ -436,7 +433,8 @@ function segmentHead(segment: string): string {
     const skip = flag || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || flagValue;
     previous = word;
     if (skip) continue;
-    if (words.length > 0 && value) break;
+    // Hashes and ids (96c20f8, F1-05) are arguments, so they end the head too.
+    if (words.length > 0 && (value || ID_LIKE.test(word))) break;
     words.push(word);
     if (words.length === 4) break;
   }
@@ -779,45 +777,8 @@ export function deriveThreadTrace(
   };
 }
 
-/** A turn's direct steps as colored segments on its folded clock, neighbors of one kind merged so long turns stay cheap to draw. */
-export function turnActivity(
-  steps: readonly TraceRow[],
-  axis: FoldedAxis,
-): readonly TraceSegment[] {
-  const segments = steps
-    .flatMap((step) => {
-      if (step.startedAtMs === null) return [];
-      const start = axis.place(step.startedAtMs);
-      const end = axis.place(step.endedAtMs ?? step.startedAtMs);
-      return [
-        {
-          start,
-          size: Math.max(0, end - start),
-          category: step.category,
-          failed: isFailedStatus(step.status),
-        },
-      ];
-    })
-    .sort((left, right) => left.start - right.start);
-  const merged: TraceSegment[] = [];
-  for (const segment of segments) {
-    const last = merged[merged.length - 1];
-    if (
-      last !== undefined &&
-      last.category === segment.category &&
-      last.failed === segment.failed &&
-      segment.start <= last.start + last.size + 0.004
-    ) {
-      merged[merged.length - 1] = {
-        ...last,
-        size: Math.max(last.start + last.size, segment.start + segment.size) - last.start,
-      };
-    } else {
-      merged.push(segment);
-    }
-  }
-  return merged;
-}
+// Tool names arrive as `mcp__t3-code__delegate_task`, `t3-code.delegate_task` or bare `Agent`.
+const DISPATCH_TOOL = /(?:^|[^A-Za-z0-9])(?:delegate_task|Agent|Task)$/;
 
 /** Repeats of one kind of work, summed, so a trace can say where time went. */
 export interface TraceSink {
@@ -834,8 +795,17 @@ export interface TraceSink {
 /** Groups top-level steps by what they ran, biggest total time first; nested work is inside its parent's time. */
 export function traceSinks(rows: readonly TraceRow[], depth = 1): TraceSink[] {
   const sinks = new Map<string, { label: string; category: TraceCategory; steps: TraceRow[] }>();
+  const hasSubagents = rows.some((row) => row.depth === depth && row.category === "subagent");
   for (const row of rows) {
     if (row.depth !== depth) continue;
+    // The call that starts a sub-agent takes milliseconds; the sub-agent's own row carries its time.
+    if (
+      hasSubagents &&
+      row.category === "tool" &&
+      !isFailedStatus(row.status) &&
+      DISPATCH_TOOL.test(row.group)
+    )
+      continue;
     const key = `${row.category}:${row.group}`;
     const sink = sinks.get(key);
     if (sink) sink.steps.push(row);
@@ -963,14 +933,18 @@ export interface TraceLane {
   readonly marks: readonly (TraceSpan & { readonly failed: boolean; readonly rowId: string })[];
 }
 
-/** A turn's direct steps as lanes in order of first start; past `limit`, the smallest are summed into `rest`. */
+/** Below this share of a turn's or thread's summed time, work is folded into one "more" line. */
+const MINOR_SHARE = 0.03;
+
+/** A turn's direct steps as lanes in order of first start; minor kinds are summed into `rest` unless `everything`. */
 export function turnLanes(
   steps: readonly TraceRow[],
   axis: FoldedAxis,
-  limit: number,
-): { readonly lanes: readonly TraceLane[]; readonly rest: readonly TraceSink[] } {
+  everything = false,
+): { readonly lanes: readonly TraceLane[]; readonly minor: readonly TraceSink[] } {
   const sinks = steps.length === 0 ? [] : traceSinks(steps, steps[0]?.depth ?? 1);
-  const kept = sinks.slice(0, limit);
+  const major = majorSinks(sinks);
+  const kept = everything ? sinks : major;
   const firstStart = (sink: TraceSink) =>
     Math.min(...sink.steps.map((step) => step.startedAtMs ?? Number.POSITIVE_INFINITY));
   const lanes = kept
@@ -991,5 +965,15 @@ export function turnLanes(
         ];
       }),
     }));
-  return { lanes, rest: sinks.slice(limit) };
+  return { lanes, minor: sinks.filter((sink) => !major.includes(sink)) };
+}
+
+/** Sinks worth a row of their own: failures, and anything at least `MINOR_SHARE` of the total. */
+export function majorSinks<Sink extends Pick<TraceSink, "totalMs" | "failed">>(
+  sinks: readonly Sink[],
+): Sink[] {
+  const total = sinks.reduce((sum, sink) => sum + sink.totalMs, 0);
+  if (!(total > 0)) return sinks.filter((sink, index) => index === 0 || sink.failed > 0);
+  const major = sinks.filter((sink) => sink.failed > 0 || sink.totalMs >= total * MINOR_SHARE);
+  return major.length > 0 ? major : sinks.slice(0, 1);
 }
