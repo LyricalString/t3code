@@ -49,6 +49,7 @@ function SubagentElapsed({ agents }: { readonly agents: ReadonlyArray<AgentTimin
 
 function SubagentAvatar(props: {
   readonly item: SubagentItem;
+  readonly model: string | undefined;
   readonly config: ServerConfig | null | undefined;
 }) {
   const providers = props.config?.providers ?? [];
@@ -88,6 +89,7 @@ function SubagentAvatar(props: {
           provider={provider.driver}
           iconUrl={provider.iconUrl}
           size={15}
+          model={props.model}
           displayName={resolveProviderInstanceDisplayName(provider)}
           accentColor={provider.accentColor}
           showBadge
@@ -95,7 +97,7 @@ function SubagentAvatar(props: {
       ) : driver === undefined ? (
         <SymbolView name="robot" size={13} tintColorClassName="accent-icon-muted" />
       ) : (
-        <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={15} />
+        <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} model={props.model} size={15} />
       )}
     </View>
   );
@@ -167,7 +169,11 @@ export function ThreadSubagentGroup(props: {
           <View className="flex-row items-center">
             {agents.slice(0, 3).map((agent, index) => (
               <View key={agent.item.id} style={{ marginLeft: index === 0 ? 0 : -7 }}>
-                <SubagentAvatar item={agent.item} config={configOf(agent.item)} />
+                <SubagentAvatar
+                  item={agent.item}
+                  model={agent.modelSelection?.model ?? agent.model ?? undefined}
+                  config={configOf(agent.item)}
+                />
               </View>
             ))}
             {agents.length > 3 ? (

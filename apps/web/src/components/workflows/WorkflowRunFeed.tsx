@@ -1376,6 +1376,7 @@ function WorkflowBeatRow({
           <ProviderInstanceIcon
             driverKind={provider.driver}
             displayName={provider.displayName ?? provider.instanceId}
+            model={shell?.modelSelection.model}
             accentColor={provider.accentColor}
             size="compact"
           />
@@ -1793,6 +1794,7 @@ function WorkflowAgentCard({
             <ProviderInstanceIcon
               driverKind={provider.driver}
               displayName={provider.displayName ?? provider.instanceId}
+              model={shell?.modelSelection.model}
               accentColor={provider.accentColor}
               size="compact"
             />

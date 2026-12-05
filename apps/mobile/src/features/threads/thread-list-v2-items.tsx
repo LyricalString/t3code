@@ -1864,6 +1864,7 @@ export const ThreadListV2Row = memo(function ThreadListV2Row(props: {
       ? {
           instance: providerInstance,
           iconUrl: providerIconUrl,
+          model: thread.modelSelection.model,
           nameLabel: props.outline?.differences.model
             ? formatModelSlugName(thread.modelSelection.model)
             : providerNameLabel,
@@ -2400,6 +2401,7 @@ export interface ThreadRowItemContent {
   readonly agents: {
     readonly instance: ThreadRowProviderInstance;
     readonly iconUrl: string | null | undefined;
+    readonly model?: string | undefined;
     readonly nameLabel: string | null;
     /** Providers the thread was handed off from, oldest first. */
     readonly earlier?: ReadonlyArray<ThreadListProvider>;
@@ -2620,6 +2622,7 @@ export function threadRowItemNode(
           <ProviderInstanceIcon
             iconUrl={agents.iconUrl}
             provider={agents.instance.driverKind}
+            model={agents.model}
             size={14}
             displayName={agents.instance.displayName}
             accentColor={agents.instance.accentColor}
