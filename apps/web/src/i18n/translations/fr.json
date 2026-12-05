@@ -10749,7 +10749,7 @@
   "74dadde9f8390c68": "Turns",
   "fc8d93f8918fdff7": "Ce fournisseur n’indique pas l’utilisation de tokens de ses tours.",
   "0d3b57ca79015759": "Le fournisseur indique un total pour toute la conversation. Définissez un prix pour ce modèle sur la page Utilisation pour voir chaque tour.",
-  "947fd7e82c496aac": "Ce fournisseur n’indique pas le coût de chaque tour. Définissez un prix pour ce modèle sur la page Utilisation pour le voir ici.",
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "83b8f556001de910": "Qui l’a consommé",
   "21a392236b8f4581": "Ce fil",
   "3d9a5f0a58c2fd27": "Ouvrir son fil",

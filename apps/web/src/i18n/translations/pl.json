@@ -11652,7 +11652,7 @@
   "74dadde9f8390c68": "Turns",
   "fc8d93f8918fdff7": "Ten dostawca nie zgłasza zużycia tokenów w swoich turach.",
   "0d3b57ca79015759": "Dostawca podaje jedną sumę dla całej rozmowy. Ustaw cenę tego modelu na stronie Użycie, aby zobaczyć każdą turę.",
-  "947fd7e82c496aac": "Ten dostawca nie podaje kosztu każdej tury. Ustaw cenę tego modelu na stronie Użycie, aby zobaczyć go tutaj.",
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "83b8f556001de910": "Kto to zużył",
   "21a392236b8f4581": "Ten wątek",
   "3d9a5f0a58c2fd27": "Otwórz jego wątek",

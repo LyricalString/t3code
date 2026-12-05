@@ -9825,7 +9825,7 @@
   "74dadde9f8390c68": "Turns",
   "fc8d93f8918fdff7": "此提供方未报告各轮的 token 用量。",
   "0d3b57ca79015759": "此提供商只报告整个对话的总计。在“用量”页面为此模型设置价格即可查看每一轮。",
-  "947fd7e82c496aac": "此提供商不报告每一轮的费用。在“用量”页面为此模型设置价格即可在此查看。",
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "83b8f556001de910": "谁消耗了它",
   "21a392236b8f4581": "本会话",
   "3d9a5f0a58c2fd27": "打开其会话",
