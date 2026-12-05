@@ -383,6 +383,7 @@ function RemoteSubagentRow(props: {
             // The task's own driver here is only a "remote" label.
             driver={props.provider?.driver}
             provider={props.provider}
+            model={props.agent.modelSelection?.model}
             anyInstanceBadge={props.anyInstanceBadge}
             fallbackIcon={BotIcon}
             status={status}
@@ -1053,6 +1054,7 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
         <ThreadRelationshipIcon
           driver={isSubagent && !isParent ? providerDriver : undefined}
           provider={provider}
+          model={(childSelection ?? agent?.modelSelection ?? childThread?.modelSelection)?.model}
           providerEntries={providerEntries}
           fallbackIcon={RelationshipIcon}
           status={rowStatus}

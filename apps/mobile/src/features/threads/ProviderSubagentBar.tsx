@@ -18,6 +18,7 @@ import { useVisibleSecondClock } from "./use-visible-second-clock";
 
 export function ProviderSubagentBar(props: {
   readonly provider: { readonly driver: string; readonly iconUrl?: string | undefined } | null;
+  readonly model: string | undefined;
   readonly modelLabel: string;
   readonly effortLabel: string | null;
   readonly environmentId: EnvironmentId;
@@ -51,6 +52,7 @@ export function ProviderSubagentBar(props: {
             <ProviderIcon
               iconUrl={props.provider.iconUrl}
               provider={props.provider.driver}
+              model={props.model}
               size={16}
             />
           ) : null}

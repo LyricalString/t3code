@@ -209,6 +209,7 @@ export type SubagentProvider = ReturnType<typeof useSubagentProvider>;
 
 export function SubagentProviderMark(props: {
   readonly provider: SubagentProvider;
+  readonly model?: string | null | undefined;
   readonly size: number;
 }) {
   const { provider, showBadge, driver } = props.provider;
@@ -216,6 +217,7 @@ export function SubagentProviderMark(props: {
     <ProviderInstanceIcon
       provider={provider.driver}
       iconUrl={provider.iconUrl}
+      model={props.model}
       size={props.size}
       displayName={resolveProviderInstanceDisplayName(provider)}
       accentColor={provider.accentColor}
@@ -224,20 +226,26 @@ export function SubagentProviderMark(props: {
   ) : driver === undefined ? (
     <SymbolView name="robot" size={props.size - 1} tintColorClassName="accent-icon-muted" />
   ) : (
-    <ProviderIcon provider={driver} iconUrl={provider?.iconUrl} size={props.size} />
+    <ProviderIcon
+      provider={driver}
+      iconUrl={provider?.iconUrl}
+      model={props.model}
+      size={props.size}
+    />
   );
 }
 
 /** The provider's icon, then its name and the given labels as one truncating line. */
 export function SubagentProviderSegment(props: {
   readonly provider: SubagentProvider;
+  readonly model?: string | null | undefined;
   readonly labels: ReadonlyArray<string>;
 }) {
   const { provider } = props.provider;
   const name = provider ? resolveProviderInstanceDisplayName(provider) : null;
   return (
     <View className="min-w-0 shrink flex-row items-center gap-1.5">
-      <SubagentProviderMark provider={props.provider} size={12} />
+      <SubagentProviderMark provider={props.provider} model={props.model} size={12} />
       <Text className="min-w-0 shrink text-xs text-foreground-muted" numberOfLines={1}>
         {[...(name === null ? [] : [name]), ...props.labels].join(" · ")}
       </Text>
@@ -356,6 +364,7 @@ function ResolvedSubagentMetadataSegments(props: {
     <>
       <SubagentProviderSegment
         provider={subagentProvider}
+        model={modelSlug}
         labels={[modelLabel, ...(effort ? [effort] : [])]}
       />
       {workspace.map(({ label, value }) => (
