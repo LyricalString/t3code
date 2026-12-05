@@ -254,6 +254,7 @@ function isoOrNull(value: DateTime.Utc | null | undefined): string | null {
 
 function SubagentAvatar({
   driver,
+  model,
   displayName,
   iconUrl,
   accentColor,
@@ -263,6 +264,7 @@ function SubagentAvatar({
   plain,
 }: {
   driver?: ProviderDriverKind | undefined;
+  model?: string | null | undefined;
   displayName?: string | undefined;
   iconUrl?: string | undefined;
   accentColor?: string | undefined;
@@ -287,6 +289,7 @@ function SubagentAvatar({
         <ProviderInstanceIcon
           driverKind={driver}
           displayName={displayName ?? driver}
+          model={model}
           accentColor={accentColor}
           acpRegistryIconUrl={iconUrl}
           showBadge={showBadge}
@@ -325,6 +328,7 @@ export function EnvironmentSubagentAvatar({
   driver?: ProviderDriverKind | undefined;
   /** A task in a linked environment runs a provider instance there; its driver here is only a label. */
   remote?: OrchestrationV2RemoteTaskChild | undefined;
+  model?: string | null | undefined;
   status?: OrchestrationV2TurnItem["status"] | undefined;
   plain?: boolean | undefined;
 }) {
@@ -644,6 +648,7 @@ function SubagentTimelineLink(props: {
         environmentId={props.parentRef.environmentId}
         providerInstanceId={props.providerInstanceId}
         driver={props.driver}
+        model={agent?.modelSelection?.model ?? agent?.model}
         remote={remote}
         plain
       />
@@ -899,6 +904,7 @@ function HandoffEndpoint(props: {
           <ProviderInstanceIcon
             driverKind={entry?.driverKind ?? ProviderDriverKind.make(props.instanceId)}
             displayName={entry?.displayName ?? props.instanceId}
+            model={model}
             accentColor={entry?.accentColor}
             acpRegistryAgentId={entry?.acpRegistryAgentId}
             acpRegistryIconUrl={entry?.acpRegistryIconUrl}

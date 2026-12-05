@@ -23,8 +23,13 @@ import { useOpenThreadInspector } from "./thread-inspector-navigation";
 import { useOpenLinkedThreadRead } from "./useOpenLinkedThread";
 
 type SubagentItem = Extract<OrchestrationV2TurnItem, { type: "subagent" }>;
-function AgentMark({ environmentId, item }: { environmentId: EnvironmentId; item: SubagentItem }) {
-  return <SubagentProviderMark provider={useSubagentProvider(environmentId, item)} size={16} />;
+function AgentMark(props: {
+  readonly environmentId: EnvironmentId;
+  readonly item: SubagentItem;
+  readonly model: string | undefined;
+}) {
+  const provider = useSubagentProvider(props.environmentId, props.item);
+  return <SubagentProviderMark provider={provider} model={props.model} size={16} />;
 }
 
 function AgentElapsed({ agent }: { agent: SubagentItem }) {
@@ -61,6 +66,7 @@ export function ThreadSubagentGroup(props: {
     const live = liveAgents?.find((agent) => agent.id === item.subagentId);
     return {
       ...item,
+      model: live?.modelSelection?.model ?? live?.model ?? undefined,
       status: live?.status ?? item.status,
       startedAt: live?.startedAt ?? item.startedAt,
       completedAt: live?.completedAt ?? item.completedAt,
@@ -124,7 +130,11 @@ export function ThreadSubagentGroup(props: {
             }}
           >
             <WorkLogIconSlot>
-              <AgentMark item={agent} environmentId={props.environmentId} />
+              <AgentMark
+                item={agent}
+                environmentId={props.environmentId}
+                model={agent.model}
+              />
             </WorkLogIconSlot>
             <Text
               numberOfLines={1}

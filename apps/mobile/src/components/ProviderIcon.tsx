@@ -19,10 +19,13 @@ import {
   openRouterIcon,
   xaiIcon,
 } from "@t3tools/client-runtime/provider-clients";
+import { type ModelBrand, modelBrandForSlug } from "@t3tools/client-runtime/model-brands";
 
 type ProviderIconProps = {
   readonly provider: string | null | undefined;
   readonly iconUrl?: string | null | undefined;
+  /** A routed model from another lab (e.g. DeepSeek via Claude Code) takes the logo; the harness drops to the corner. */
+  readonly model?: string | null | undefined;
   readonly size?: number;
 };
 
@@ -76,9 +79,37 @@ function AcpRegistryProviderIcon(props: {
 }
 
 export function ProviderIcon(props: ProviderIconProps) {
+  const brand = modelBrandForSlug(props.model);
+  if (brand) {
+    const size = props.size ?? 16;
+    const corner = Math.max(8, Math.round(size * 0.6));
+    return (
+      <View style={{ width: size, height: size }}>
+        <PackageIconSvg icon={brand.icon} size={size} />
+        <View
+          className="bg-card"
+          style={{
+            position: "absolute",
+            right: -corner / 3,
+            bottom: -corner / 3,
+            width: corner,
+            height: corner,
+            borderRadius: 999,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <ProviderIcon provider={props.provider} iconUrl={props.iconUrl} size={corner - 3} />
+        </View>
+      </View>
+    );
+  }
+  return <HarnessIcon {...props} />;
+}
+
+function HarnessIcon(props: ProviderIconProps) {
   const { themeAppearance } = useAppearancePreferences();
   const isDarkMode = themeAppearance === "dark";
-  const gradientId = useId();
   const size = props.size ?? 16;
   const mono = isDarkMode ? "#e5e5e5" : "#171717";
 
@@ -114,45 +145,7 @@ export function ProviderIcon(props: ProviderIconProps) {
         : props.provider === "elevenlabs"
           ? elevenLabsIcon
           : getProviderClient(props.provider)?.icon;
-  if (packageIcon) {
-    const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
-      isDarkMode ? fill.dark : fill.light;
-    return (
-      <Svg width={size} height={size} viewBox={packageIcon.viewBox} fill="none">
-        <Defs>
-          {packageIcon.paths.map((path, index) =>
-            path.gradient ? (
-              <LinearGradient
-                key={path.d}
-                id={`${gradientId}-${index}`}
-                x1={path.gradient.x1}
-                y1={path.gradient.y1}
-                x2={path.gradient.x2}
-                y2={path.gradient.y2}
-                gradientUnits="userSpaceOnUse"
-              >
-                {path.gradient.stops.map((stop) => (
-                  <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
-                ))}
-              </LinearGradient>
-            ) : null,
-          )}
-        </Defs>
-        {packageIcon.paths.map((path, index) => (
-          <Path
-            key={path.d}
-            d={path.d}
-            fillRule={path.fillRule}
-            fill={
-              path.gradient
-                ? `url(#${gradientId}-${index})`
-                : themeFill(path.fill ?? packageIcon.fill)
-            }
-          />
-        ))}
-      </Svg>
-    );
-  }
+  if (packageIcon) return <PackageIconSvg icon={packageIcon} size={size} />;
 
   return (
     <Svg width={size} height={size} viewBox="100 100 411 411" fill="none">
@@ -166,9 +159,50 @@ export function ProviderIcon(props: ProviderIconProps) {
   );
 }
 
+function PackageIconSvg(props: { readonly icon: ModelBrand["icon"]; readonly size: number }) {
+  const { themeAppearance } = useAppearancePreferences();
+  const gradientId = useId();
+  const themeFill = (fill: { readonly light: string; readonly dark: string }) =>
+    themeAppearance === "dark" ? fill.dark : fill.light;
+  return (
+    <Svg width={props.size} height={props.size} viewBox={props.icon.viewBox} fill="none">
+      <Defs>
+        {props.icon.paths.map((path, index) =>
+          path.gradient ? (
+            <LinearGradient
+              key={path.d}
+              id={`${gradientId}-${index}`}
+              x1={path.gradient.x1}
+              y1={path.gradient.y1}
+              x2={path.gradient.x2}
+              y2={path.gradient.y2}
+              gradientUnits="userSpaceOnUse"
+            >
+              {path.gradient.stops.map((stop) => (
+                <Stop key={stop.offset} offset={stop.offset} stopColor={stop.color} />
+              ))}
+            </LinearGradient>
+          ) : null,
+        )}
+      </Defs>
+      {props.icon.paths.map((path, index) => (
+        <Path
+          key={path.d}
+          d={path.d}
+          fillRule={path.fillRule}
+          fill={
+            path.gradient ? `url(#${gradientId}-${index})` : themeFill(path.fill ?? props.icon.fill)
+          }
+        />
+      ))}
+    </Svg>
+  );
+}
+
 export function ProviderInstanceIcon(props: {
   readonly iconUrl?: string | null;
   readonly provider: string | null | undefined;
+  readonly model?: string | null | undefined;
   readonly size?: number;
   readonly displayName: string;
   readonly accentColor?: string;
@@ -185,7 +219,7 @@ export function ProviderInstanceIcon(props: {
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const tab = providerInstanceTabMetrics(size);
   const corner = props.badgePlacement === "corner";
-  const badge = props.showBadge ? (
+  const badge = props.showBadge && !modelBrandForSlug(props.model) ? (
     <View
       className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}
       style={{
@@ -222,7 +256,12 @@ export function ProviderInstanceIcon(props: {
   ) : null;
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
-      <ProviderIcon iconUrl={props.iconUrl} provider={props.provider} size={size} />
+      <ProviderIcon
+        iconUrl={props.iconUrl}
+        provider={props.provider}
+        model={props.model}
+        size={size}
+      />
       {corner && badge ? (
         // An absolute view is capped at the logo width, so a wider anchor holds the tab.
         <View

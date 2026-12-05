@@ -203,6 +203,7 @@ function useThreadActionItems(input: {
             providerDisplayName={
               thread.runtime?.providerName ?? providerEntry?.displayName ?? modelInstanceId
             }
+            model={thread.modelSelection.model}
             acpRegistryAgentId={providerEntry?.acpRegistryAgentId}
             acpRegistryIconUrl={providerEntry?.acpRegistryIconUrl}
           />
