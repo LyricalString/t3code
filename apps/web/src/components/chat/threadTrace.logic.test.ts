@@ -18,9 +18,12 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  commandHead,
+  distinctLabels,
   deriveThreadTrace,
-  layoutTraceBars,
-  visibleTraceRows,
+  stepSpan,
+  traceSinks,
+  turnActivity,
   type TraceRow,
 } from "./threadTrace.logic";
 
@@ -163,41 +166,6 @@ function makeProviderTurn(input: {
       ? {}
       : { tokenUsage: { usedTokens: input.usedTokens, updatedAt: at("2026-01-01T00:00:00Z") } }),
   } as unknown as OrchestrationV2ProviderTurn;
-}
-
-function makeSubagent(input: {
-  readonly id: string;
-  readonly runId: string;
-  readonly title?: string;
-  readonly startedAt: string;
-  readonly completedAt: string;
-  readonly status?: OrchestrationV2Subagent["status"];
-  readonly totalTokens?: number;
-}): OrchestrationV2Subagent {
-  return {
-    id: NodeId.make(input.id),
-    threadId: THREAD,
-    runId: RunId.make(input.runId),
-    parentNodeId: NodeId.make("parent-node"),
-    origin: "provider_native",
-    createdBy: { type: "user" },
-    driver: "claude",
-    providerInstanceId: PROVIDER_INSTANCE,
-    providerThreadId: null,
-    childThreadId: null,
-    nativeTaskRef: null,
-    prompt: "Do the thing",
-    title: input.title ?? null,
-    model: null,
-    status: input.status ?? "completed",
-    result: "done",
-    startedAt: at(input.startedAt),
-    completedAt: at(input.completedAt),
-    updatedAt: at(input.completedAt),
-    ...(input.totalTokens === undefined
-      ? {}
-      : { workflow: { phases: [], agents: [], totalTokens: input.totalTokens } }),
-  } as unknown as OrchestrationV2Subagent;
 }
 
 function makeProjection(input: {
@@ -432,78 +400,7 @@ describe("deriveThreadTrace", () => {
     expect(trace.rows[0]?.durationMs).toBe(7_000);
   });
 
-  it("marks the slowest step and the step with the most tokens", () => {
-    const trace = deriveThreadTrace(
-      makeProjection({
-        runs: [
-          makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" }),
-          makeRun({ id: "run-2", ordinal: 2, startedAt: "2026-01-01T00:01:00Z" }),
-        ],
-        items: [
-          userMessage("run-1", "One"),
-          makeItem({
-            id: "fast",
-            type: "command_execution",
-            runId: "run-1",
-            ordinal: 1,
-            startedAt: "2026-01-01T00:00:00Z",
-            completedAt: "2026-01-01T00:00:01Z",
-            extra: { input: "ls" },
-          }),
-          makeItem({
-            id: "slow",
-            type: "command_execution",
-            runId: "run-1",
-            ordinal: 2,
-            startedAt: "2026-01-01T00:00:01Z",
-            completedAt: "2026-01-01T00:00:21Z",
-            extra: { input: "pnpm build" },
-          }),
-          userMessage("run-2", "Two"),
-          makeItem({
-            id: "agent-item",
-            type: "subagent",
-            runId: "run-2",
-            ordinal: 1,
-            startedAt: "2026-01-01T00:01:00Z",
-            completedAt: "2026-01-01T00:01:05Z",
-            extra: {
-              subagentId: NodeId.make("agent-1"),
-              origin: "app_owned",
-              driver: "muse",
-              providerInstanceId: PROVIDER_INSTANCE,
-              childThreadId: null,
-              prompt: "Wide job",
-              result: "done",
-            },
-          }),
-        ],
-        providerTurns: [
-          makeProviderTurn({ id: "turn-1", runId: "run-1", ordinal: 1, inputTokens: 500 }),
-          makeProviderTurn({ id: "turn-2", runId: "run-2", ordinal: 2, inputTokens: 700 }),
-        ],
-        subagents: [
-          makeSubagent({
-            id: "agent-1",
-            runId: "run-2",
-            title: "Wide job",
-            startedAt: "2026-01-01T00:01:00Z",
-            completedAt: "2026-01-01T00:01:05Z",
-            totalTokens: 900,
-          }),
-        ],
-      }),
-      NOW,
-    );
-
-    expect(trace.marks.slowestRowId).toBe("item:slow");
-    expect(trace.marks.costliestRowId).toBe("item:agent-item");
-    expect(trace.rows.find((row) => row.id === "item:agent-item")?.tokens).toBe(900);
-  });
-});
-
-describe("layoutTraceBars", () => {
-  it("lays turns side by side and leaves idle time between them out", () => {
+  it("splits a turn's time by what its steps did, counting parallel steps once", () => {
     const trace = deriveThreadTrace(
       makeProjection({
         runs: [
@@ -511,125 +408,198 @@ describe("layoutTraceBars", () => {
             id: "run-1",
             ordinal: 1,
             startedAt: "2026-01-01T00:00:00Z",
-            completedAt: "2026-01-01T00:00:10Z",
-          }),
-          makeRun({
-            id: "run-2",
-            ordinal: 2,
-            startedAt: "2026-01-01T00:10:00Z",
-            completedAt: "2026-01-01T00:10:10Z",
+            completedAt: "2026-01-01T00:00:20Z",
           }),
         ],
         items: [
           userMessage("run-1", "One"),
           makeItem({
-            id: "step",
+            id: "build",
             type: "command_execution",
-            runId: "run-1",
             ordinal: 1,
             startedAt: "2026-01-01T00:00:02Z",
-            completedAt: "2026-01-01T00:00:06Z",
-            extra: { input: "pnpm test" },
+            completedAt: "2026-01-01T00:00:08Z",
+            extra: { input: "pnpm build" },
           }),
-          userMessage("run-2", "Two"),
+          makeItem({
+            id: "lint",
+            type: "command_execution",
+            ordinal: 2,
+            startedAt: "2026-01-01T00:00:04Z",
+            completedAt: "2026-01-01T00:00:10Z",
+            extra: { input: "pnpm lint" },
+          }),
+          makeItem({
+            id: "edit",
+            type: "file_change",
+            ordinal: 3,
+            startedAt: "2026-01-01T00:00:12Z",
+            completedAt: "2026-01-01T00:00:14Z",
+            extra: { fileName: "/elsewhere/repo/src/deep/nested/file.ts" },
+          }),
         ],
       }),
       NOW,
     );
 
-    const bars = layoutTraceBars(trace.rows, "time");
-    const first = bars.get("run:run-1")!;
-    const second = bars.get("run:run-2")!;
-    const step = bars.get("item:step")!;
-
-    expect(first.start).toBeCloseTo(0, 5);
-    expect(first.start + first.size).toBeLessThan(second.start);
-    expect(second.start + second.size).toBeCloseTo(1, 5);
-    expect(step.start).toBeGreaterThanOrEqual(first.start);
-    expect(step.start + step.size).toBeLessThanOrEqual(first.start + first.size);
-    expect(step.size).toBeGreaterThan(0);
+    const turn = trace.rows[0];
+    expect(turn?.durationMs).toBe(20_000);
+    // 20s turn - (2s→10s commands + 12s→14s edit) leaves 10s of model time.
+    expect(turn?.timeParts).toEqual([
+      { category: "command", ms: 12_000, count: 2 },
+      { category: "model", ms: 10_000, count: 0 },
+      { category: "edit", ms: 2_000, count: 1 },
+    ]);
+    expect(trace.rows.find((row) => row.id === "item:edit")?.label).toBe("…/nested/file.ts");
   });
 
-  it("steps token bars across cumulatively to the total", () => {
+  it("makes commands and paths short relative to the workspace", () => {
     const trace = deriveThreadTrace(
       makeProjection({
-        runs: [
-          makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" }),
-          makeRun({ id: "run-2", ordinal: 2, startedAt: "2026-01-01T00:01:00Z" }),
-        ],
-        items: [userMessage("run-1", "One"), userMessage("run-2", "Two")],
-        providerTurns: [
-          makeProviderTurn({ id: "turn-1", runId: "run-1", ordinal: 1, inputTokens: 100 }),
-          makeProviderTurn({ id: "turn-2", runId: "run-2", ordinal: 2, outputTokens: 300 }),
+        runs: [makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" })],
+        items: [
+          makeItem({
+            id: "cmd",
+            type: "command_execution",
+            ordinal: 1,
+            extra: { input: "cd /work/repo && cat /work/repo/src/a.ts /var/lib/x/y/z/w.log" },
+          }),
         ],
       }),
       NOW,
+      undefined,
+      null,
+      "/work/repo",
     );
 
-    const bars = layoutTraceBars(trace.rows, "tokens");
-    expect(bars.get("run:run-1")).toEqual({ start: 0, size: 0.25 });
-    expect(bars.get("run:run-2")?.start).toBeCloseTo(0.25, 5);
-    expect(bars.get("run:run-2")?.size).toBeCloseTo(0.75, 5);
-  });
-
-  it("steps cost bars the same way when a provider reports cost", () => {
-    const rows = [
-      row({ id: "a", kind: "turn", costUsd: 0.25 }),
-      row({ id: "b", kind: "turn", costUsd: 0.75 }),
-    ];
-
-    const bars = layoutTraceBars(rows, "cost");
-    expect(bars.get("a")).toEqual({ start: 0, size: 0.25 });
-    expect(bars.get("b")?.start).toBeCloseTo(0.25, 5);
-    expect(bars.get("b")?.size).toBeCloseTo(0.75, 5);
+    expect(trace.rows[1]?.label).toBe("cat src/a.ts …/z/w.log");
   });
 });
 
-describe("visibleTraceRows", () => {
-  it("hides everything under a collapsed row", () => {
-    const rows = [
-      row({ id: "turn", kind: "turn", parentId: null, depth: 0 }),
-      row({ id: "step", kind: "step", parentId: "turn", depth: 1 }),
-      row({ id: "child", kind: "step", parentId: "step", depth: 2 }),
-      row({ id: "turn-2", kind: "turn", parentId: null, depth: 0 }),
-    ];
-
-    expect(visibleTraceRows(rows, new Set(["turn"])).map((entry) => entry.id)).toEqual([
-      "turn",
-      "turn-2",
-    ]);
-    expect(visibleTraceRows(rows, new Set(["step"])).map((entry) => entry.id)).toEqual([
-      "turn",
-      "step",
-      "turn-2",
-    ]);
-    expect(visibleTraceRows(rows, new Set()).map((entry) => entry.id)).toEqual([
-      "turn",
-      "step",
-      "child",
-      "turn-2",
-    ]);
-  });
-});
-
-function row(input: Partial<TraceRow> & { readonly id: string }): TraceRow {
+function row(input: Partial<TraceRow> & Pick<TraceRow, "id">): TraceRow {
   return {
     parentId: null,
-    depth: 0,
-    kind: "turn",
-    turnId: input.id,
+    depth: 1,
+    kind: "step",
+    category: "command",
+    turnId: "run-1",
     textItemId: null,
     label: input.id,
-    typeLabel: "Turn",
+    typeLabel: "Command",
+    group: input.id,
     status: "completed",
     live: false,
-    startedAtMs: 0,
-    endedAtMs: 0,
-    durationMs: 0,
+    startedAtMs: null,
+    endedAtMs: null,
+    durationMs: null,
     tokens: null,
     costUsd: null,
+    usage: null,
+    costParts: null,
+    timeParts: null,
     input: null,
     output: null,
     ...input,
   };
 }
+
+const TURN = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 1_000, endedAtMs: 2_000 });
+
+describe("stepSpan", () => {
+  it("places a step in its turn's window, clamped to it", () => {
+    expect(stepSpan(row({ id: "a", startedAtMs: 1_250, endedAtMs: 1_500 }), TURN)).toEqual({
+      start: 0.25,
+      size: 0.25,
+    });
+    expect(
+      stepSpan(row({ id: "b", startedAtMs: 1_900, endedAtMs: 3_000 }), TURN)?.size,
+    ).toBeCloseTo(0.1, 10);
+    expect(stepSpan(row({ id: "c" }), TURN)).toBeNull();
+  });
+});
+
+describe("turnActivity", () => {
+  it("merges touching steps of one kind and keeps failures apart", () => {
+    const segments = turnActivity(TURN, [
+      row({ id: "a", startedAtMs: 1_000, endedAtMs: 1_100 }),
+      row({ id: "b", startedAtMs: 1_100, endedAtMs: 1_200 }),
+      row({ id: "c", startedAtMs: 1_200, endedAtMs: 1_300, status: "failed" }),
+      row({ id: "d", category: "edit", startedAtMs: 1_500, endedAtMs: 1_600 }),
+      row({ id: "nested", depth: 2, startedAtMs: 1_700, endedAtMs: 1_800 }),
+    ]);
+
+    expect(segments.map((segment) => [segment.category, segment.failed])).toEqual([
+      ["command", false],
+      ["command", true],
+      ["edit", false],
+    ]);
+    expect(segments[0]?.size).toBeCloseTo(0.2, 10);
+  });
+});
+
+describe("idle time", () => {
+  it("counts long gaps with nothing running as idle, not model time", () => {
+    const hour = 60 * 60_000;
+    const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: 2 * hour });
+    const segments = turnActivity(turn, [
+      row({ id: "a", startedAtMs: 60_000, endedAtMs: 120_000 }),
+      row({ id: "b", startedAtMs: hour + 120_000, endedAtMs: hour + 180_000 }),
+    ]);
+
+    expect(segments.map((segment) => segment.category)).toEqual([
+      "command",
+      "idle",
+      "command",
+      "idle",
+    ]);
+  });
+});
+
+describe("commandHead", () => {
+  it("keeps the program and subcommands, dropping cd, env, flags, and paths", () => {
+    expect(commandHead("cd /work/repo && bun run dy test src/a.test.ts")).toBe("bun run dy test");
+    expect(commandHead("git -C repo status")).toBe("git status");
+    expect(commandHead("head -n 5 notes")).toBe("head notes");
+    expect(commandHead("CI=1 git -C /work/repo status --short")).toBe("git status");
+    expect(commandHead("rg -n 'foo' src | head")).toBe("rg");
+    expect(commandHead("ls")).toBe("ls");
+  });
+});
+
+describe("traceSinks", () => {
+  it("sums top-level steps by what they ran, biggest first, slowest step first", () => {
+    const sinks = traceSinks([
+      TURN,
+      row({ id: "a", group: "bun test", durationMs: 100 }),
+      row({ id: "b", group: "bun test", durationMs: 300, status: "failed" }),
+      row({ id: "c", group: "git status", durationMs: 250 }),
+      row({ id: "d", group: "bun test", category: "edit", durationMs: 50 }),
+      row({ id: "nested", group: "git status", depth: 2, durationMs: 1_000 }),
+    ]);
+
+    expect(sinks.map((sink) => [sink.label, sink.category, sink.count, sink.totalMs])).toEqual([
+      ["bun test", "command", 2, 400],
+      ["git status", "command", 1, 250],
+      ["bun test", "edit", 1, 50],
+    ]);
+    expect(sinks[0]?.failed).toBe(1);
+    expect(sinks[0]?.steps.map((step) => step.id)).toEqual(["b", "a"]);
+  });
+});
+
+describe("distinctLabels", () => {
+  it("trims a long shared prefix down to the part that differs", () => {
+    expect(
+      distinctLabels([
+        "bun --cwd=/work/repo run --silent dy test apps/api/a.test.ts",
+        "bun --cwd=/work/repo run --silent dy test apps/web/b.test.ts",
+      ]),
+    ).toEqual(["… apps/api/a.test.ts", "… apps/web/b.test.ts"]);
+  });
+
+  it("keeps labels whose shared prefix is short", () => {
+    const labels = ["git add src/a.ts", "git add src/b.ts"];
+    expect(distinctLabels(labels)).toBe(labels);
+    expect(distinctLabels(["only one"])).toEqual(["only one"]);
+  });
+});
