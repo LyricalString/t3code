@@ -19,11 +19,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   commandHead,
+  majorSinks,
   distinctLabels,
   deriveThreadTrace,
   foldedAxis,
   traceSinks,
-  turnActivity,
   turnLanes,
   type ThreadTrace,
   type TraceRow,
@@ -558,25 +558,6 @@ function row(input: Partial<TraceRow> & Pick<TraceRow, "id">): TraceRow {
 
 const TURN = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 1_000, endedAtMs: 2_000 });
 
-describe("turnActivity", () => {
-  it("merges touching steps of one kind on the folded clock and keeps failures apart", () => {
-    const hour = 60 * 60_000;
-    const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: hour });
-    const steps = [
-      row({ id: "a", startedAtMs: 0, endedAtMs: 30_000 }),
-      row({ id: "b", startedAtMs: 30_000, endedAtMs: 60_000 }),
-      row({ id: "c", startedAtMs: hour - 60_000, endedAtMs: hour, status: "failed" }),
-    ];
-    const axis = foldedAxis(turn, steps);
-    if (axis === null) throw new Error("no axis");
-
-    expect(turnActivity(steps, axis)).toEqual([
-      { start: 0, size: 0.5, category: "command", failed: false },
-      { start: 0.5, size: 0.5, category: "command", failed: true },
-    ]);
-  });
-});
-
 describe("foldedAxis", () => {
   it("cuts long quiet stretches out of a turn's clock and marks where", () => {
     const hour = 60 * 60_000;
@@ -594,20 +575,29 @@ describe("foldedAxis", () => {
 });
 
 describe("turnLanes", () => {
-  it("puts repeated runs of one command on one lane", () => {
+  it("puts repeated runs of one command on one lane and folds minor kinds away", () => {
     const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: 4_000 });
     const steps = [
-      row({ id: "t1", group: "bun test", startedAtMs: 1_000, endedAtMs: 2_000 }),
-      row({ id: "t2", group: "bun test", startedAtMs: 3_000, endedAtMs: 4_000 }),
-      row({ id: "ls", group: "ls", startedAtMs: 0, endedAtMs: 500 }),
+      row({ id: "t1", group: "bun test", startedAtMs: 1_000, endedAtMs: 2_000, durationMs: 1_000 }),
+      row({ id: "t2", group: "bun test", startedAtMs: 3_000, endedAtMs: 4_000, durationMs: 1_000 }),
+      row({ id: "ls", group: "ls", startedAtMs: 0, endedAtMs: 50, durationMs: 50 }),
+      row({
+        id: "x",
+        group: "false",
+        startedAtMs: 50,
+        endedAtMs: 60,
+        durationMs: 10,
+        status: "failed",
+      }),
     ];
     const axis = foldedAxis(turn, steps);
     if (axis === null) throw new Error("no axis");
-    const { lanes, rest } = turnLanes(steps, axis, 1);
+    const { lanes, minor } = turnLanes(steps, axis);
 
-    expect(lanes.map((lane) => lane.sink.label)).toEqual(["bun test"]);
-    expect(lanes[0]?.marks.map((mark) => mark.start)).toEqual([0.25, 0.75]);
-    expect(rest.map((sink) => sink.label)).toEqual(["ls"]);
+    expect(lanes.map((lane) => lane.sink.label)).toEqual(["false", "bun test"]);
+    expect(lanes[1]?.marks.map((mark) => mark.start)).toEqual([0.25, 0.75]);
+    expect(minor.map((sink) => sink.label)).toEqual(["ls"]);
+    expect(turnLanes(steps, axis, true).lanes).toHaveLength(lanes.length + 1);
   });
 });
 
@@ -624,6 +614,10 @@ describe("commandHead", () => {
     ).toBe("bun run dy test");
     expect(commandHead("W=/work/wt; git -C $W log --oneline -3; git -C $W status")).toBe("git log");
     expect(commandHead("python3 coordinador list 2>&1")).toBe("python3 coordinador list");
+    expect(commandHead("git diff 96c20f8ca4 918808bbd5")).toBe("git diff");
+    expect(commandHead("python3 coordinador note F1-05 'done'")).toBe("python3 coordinador note");
+    expect(commandHead("npm run build2")).toBe("npm run build2");
+    expect(commandHead("kill -9 1234")).toBe("kill");
   });
 });
 
@@ -645,6 +639,31 @@ describe("traceSinks", () => {
     ]);
     expect(sinks[0]?.failed).toBe(1);
     expect(sinks[0]?.steps.map((step) => step.id)).toEqual(["b", "a"]);
+  });
+
+  it("leaves out the call that dispatched a sub-agent next to the sub-agent itself", () => {
+    const dispatch = row({ id: "call", group: "mcp__t3-code__delegate_task", category: "tool" });
+    const agent = row({ id: "agent", group: "Refute", category: "subagent", durationMs: 60_000 });
+
+    expect(traceSinks([dispatch, agent]).map((sink) => sink.label)).toEqual(["Refute"]);
+    const acpDispatch = row({ id: "acp", group: "t3-code.delegate_task", category: "tool" });
+    expect(traceSinks([acpDispatch, agent]).map((sink) => sink.label)).toEqual(["Refute"]);
+    const failedDispatch = { ...dispatch, id: "failed", status: "failed" };
+    expect(traceSinks([failedDispatch, agent]).map((sink) => sink.label)).toEqual([
+      "Refute",
+      "mcp__t3-code__delegate_task",
+    ]);
+    expect(traceSinks([dispatch]).map((sink) => sink.label)).toEqual([
+      "mcp__t3-code__delegate_task",
+    ]);
+  });
+});
+
+describe("majorSinks", () => {
+  it("keeps failures and big sinks, and still folds when nothing has a duration", () => {
+    const sink = (totalMs: number, failed = 0) => ({ totalMs, failed });
+    expect(majorSinks([sink(1_000), sink(10), sink(5, 1)])).toEqual([sink(1_000), sink(5, 1)]);
+    expect(majorSinks([sink(0), sink(0), sink(0, 1)])).toEqual([sink(0), sink(0, 1)]);
   });
 });
 

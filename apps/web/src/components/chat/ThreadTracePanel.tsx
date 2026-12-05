@@ -29,7 +29,7 @@ import {
   isFailedStatus,
   traceProjectionIsLive,
   traceSinks,
-  turnActivity,
+  majorSinks,
   turnLanes,
   type FoldedAxis,
   type TraceCategory,
@@ -41,7 +41,6 @@ import {
 
 const neverSubscribe = () => () => {};
 const serverSnapshot = () => 0;
-const LANE_PAGE = 10;
 const AGENT_SINKS = 5;
 const SINK_PAGE = 8;
 const SINK_STEPS = 10;
@@ -294,6 +293,10 @@ export function ThreadTracePanel({
     else stepsByTurn.set(row.turnId, [row]);
   }
   const maxValue = Math.max(0, ...turns.map((turn) => measureValue(turn, measure) ?? 0));
+  // A column no turn has a value for is noise.
+  const columns = (["time", "tokens", "cost"] as const).filter(
+    (which) => which === measure || turns.some((turn) => measureValue(turn, which) !== null),
+  );
   const formatValue = (value: number | null, which: TraceMeasure) =>
     value === null
       ? null
@@ -447,50 +450,54 @@ export function ThreadTracePanel({
                     type="button"
                     aria-expanded={open}
                     className={cn(
-                      "group/turn flex w-full min-w-0 flex-col gap-1.5 rounded-md px-2 py-2 text-start outline-none",
+                      "group/turn flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-start text-xs outline-none",
                       "hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
                       open && "bg-accent/20",
                     )}
                     onClick={() => toggleTurn(turn.id)}
                   >
-                    <span className="flex w-full min-w-0 items-center gap-2 text-xs">
-                      <ChevronRightIcon
-                        aria-hidden
+                    <ChevronRightIcon
+                      aria-hidden
+                      className={cn(
+                        "size-3.5 shrink-0 text-muted-foreground/70",
+                        open && "rotate-90",
+                      )}
+                    />
+                    <span className="w-5 shrink-0 text-end text-2xs text-muted-foreground/60 tabular-nums">
+                      {index + 1}
+                    </span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                      {turn.label}
+                    </span>
+                    {showStatus ? (
+                      <span
                         className={cn(
-                          "size-3.5 shrink-0 text-muted-foreground/70",
-                          open && "rotate-90",
+                          "shrink-0 rounded-full px-1.5 text-3xs font-medium",
+                          failed
+                            ? "bg-destructive/10 text-destructive"
+                            : "bg-muted text-muted-foreground",
                         )}
-                      />
-                      <span className="w-5 shrink-0 text-end text-2xs text-muted-foreground/60 tabular-nums">
-                        {index + 1}
+                      >
+                        {statusLabel(turn.status, resolve)}
                       </span>
-                      <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                        {turn.label}
-                      </span>
-                      {showStatus ? (
+                    ) : null}
+                    <span
+                      aria-hidden
+                      className="hidden h-1.5 w-24 shrink-0 rounded-xs bg-muted/40 sm:block"
+                    >
+                      {width > 0 ? (
                         <span
-                          className={cn(
-                            "shrink-0 rounded-full px-1.5 text-3xs font-medium",
-                            failed
-                              ? "bg-destructive/10 text-destructive"
-                              : "bg-muted text-muted-foreground",
-                          )}
-                        >
-                          {statusLabel(turn.status, resolve)}
-                        </span>
+                          className="block h-full min-w-0.5 rounded-xs bg-foreground/35"
+                          style={{ width: `${width * 100}%` }}
+                        />
                       ) : null}
-                      <TurnMetrics turn={turn} measure={measure} formatValue={formatValue} />
                     </span>
-                    <span className="flex w-full items-center ps-13">
-                      <TurnBar
-                        turn={turn}
-                        steps={direct}
-                        axis={axis}
-                        measure={measure}
-                        width={width}
-                        resolve={resolve}
-                      />
-                    </span>
+                    <TurnMetrics
+                      turn={turn}
+                      measure={measure}
+                      columns={columns}
+                      formatValue={formatValue}
+                    />
                   </button>
                   {open ? (
                     <TurnWaterfall
@@ -784,31 +791,30 @@ function AgentsSection({
 function TurnMetrics({
   turn,
   measure,
+  columns,
   formatValue,
 }: {
   readonly turn: TraceRow;
   readonly measure: TraceMeasure;
+  readonly columns: readonly TraceMeasure[];
   readonly formatValue: (value: number | null, which: TraceMeasure) => string | null;
 }) {
-  const cells: ReadonlyArray<readonly [TraceMeasure, number | null]> = [
-    ["time", turn.activeMs],
-    ["tokens", turn.tokens],
-    ["cost", turn.costUsd],
-  ];
   return (
     <span className="flex shrink-0 items-center gap-3 text-2xs tabular-nums">
-      {cells.map(([which, value]) => (
-        <span
-          key={which}
-          className={cn(
-            "w-16 text-end whitespace-nowrap",
-            which === measure ? "font-medium text-foreground" : "text-muted-foreground/70",
-            which !== measure && "hidden sm:inline",
-          )}
-        >
-          {formatValue(value, which) ?? "-"}
-        </span>
-      ))}
+      {columns
+        .map((which) => [which, measureValue(turn, which)] as const)
+        .map(([which, value]) => (
+          <span
+            key={which}
+            className={cn(
+              "w-16 text-end whitespace-nowrap",
+              which === measure ? "font-medium text-foreground" : "text-muted-foreground/70",
+              which !== measure && "hidden sm:inline",
+            )}
+          >
+            {formatValue(value, which) ?? "-"}
+          </span>
+        ))}
     </span>
   );
 }
@@ -822,55 +828,6 @@ function Breaks({ axis }: { readonly axis: FoldedAxis | null }) {
       style={{ left: `${cut.at * 100}%` }}
     />
   ));
-}
-
-function TurnBar({
-  turn,
-  steps,
-  axis,
-  measure,
-  width,
-  resolve,
-}: {
-  readonly turn: TraceRow;
-  readonly steps: readonly TraceRow[];
-  readonly axis: FoldedAxis | null;
-  readonly measure: TraceMeasure;
-  readonly width: number;
-  readonly resolve: MessageResolver;
-}) {
-  if (!(width > 0)) return <span aria-hidden className="h-3" />;
-  const style = { width: `${Math.max(width * 100, 0.75)}%` };
-  if (measure !== "time" || axis === null) {
-    return (
-      <span className="block h-3" style={style}>
-        <StackedBar
-          parts={usageStack(measure === "tokens" ? turn.usage : turn.costParts, resolve)}
-          className="h-3"
-        />
-      </span>
-    );
-  }
-  return (
-    <span
-      aria-hidden
-      className={cn("relative block h-3 overflow-hidden rounded-sm", CATEGORY_STYLES.model.tone)}
-      style={style}
-    >
-      {turnActivity(steps, axis).map((segment, index) => (
-        <span
-          // oxlint-disable-next-line react/no-array-index-key -- segments have no identity; parallel steps share a start
-          key={index}
-          className={cn(
-            "absolute inset-y-0 min-w-px",
-            segment.failed ? "bg-destructive" : CATEGORY_STYLES[segment.category].tone,
-          )}
-          style={{ left: `${segment.start * 100}%`, width: `${segment.size * 100}%` }}
-        />
-      ))}
-      <Breaks axis={axis} />
-    </span>
-  );
 }
 
 function TurnWaterfall({
@@ -893,7 +850,7 @@ function TurnWaterfall({
   readonly resolve: MessageResolver;
 }) {
   const gt = useGT();
-  const [limit, setLimit] = useState(LANE_PAGE);
+  const [everything, setEverything] = useState(false);
   const [openLane, setOpenLane] = useState<string | null>(null);
   if (steps.length === 0 || axis === null) {
     return (
@@ -902,18 +859,18 @@ function TurnWaterfall({
       </p>
     );
   }
-  const { lanes, rest } = turnLanes(steps, axis, limit);
+  const { lanes, minor } = turnLanes(steps, axis, everything);
   const quietMs = axis.breaks.reduce((sum, cut) => sum + cut.ms, 0);
   const laneClass =
     "grid h-6 w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_4.5rem] items-center gap-x-3 rounded-sm px-1 text-start text-2xs outline-none";
   return (
     <div className="mb-2 ms-6 border-s border-border/60 ps-2 pt-1">
       <div className={cn(laneClass, "h-5 text-3xs text-muted-foreground/70 tabular-nums")}>
-        <span>{gt`${{ count: steps.length }} steps in ${{ kinds: lanes.length + rest.length }} kinds`}</span>
+        <span>{gt`${{ count: steps.length }} steps in ${{ kinds: everything ? lanes.length : lanes.length + minor.length }} kinds`}</span>
         <span className="flex justify-between">
           <span>0</span>
           {quietMs > 0 ? (
-            <span>{gt`${{ quiet: formatDuration(quietMs, resolve) }} quiet folded`}</span>
+            <span>{gt`${{ quiet: formatDuration(roundQuiet(quietMs), resolve) }} quiet folded`}</span>
           ) : null}
           <span>{formatDuration(axis.totalMs, resolve)}</span>
         </span>
@@ -994,18 +951,20 @@ function TurnWaterfall({
           </div>
         );
       })}
-      {rest.length > 0 ? (
+      {minor.length > 0 ? (
         <button
           type="button"
           className="mt-1 rounded-sm px-1 text-2xs text-muted-foreground hover:text-foreground"
-          onClick={() => setLimit((previous) => previous + LANE_PAGE)}
+          onClick={() => setEverything(!everything)}
         >
-          {gt`${{ count: rest.length }} more kinds, ${{
-            time: formatDuration(
-              rest.reduce((sum, sink) => sum + sink.totalMs, 0),
-              resolve,
-            ),
-          }}`}
+          {everything
+            ? gt`Show less`
+            : gt`${{ count: minor.length }} more kinds, ${{
+                time: formatDuration(
+                  minor.reduce((sum, sink) => sum + sink.totalMs, 0),
+                  resolve,
+                ),
+              }}`}
         </button>
       ) : null}
     </div>
@@ -1138,7 +1097,7 @@ function TimeSinks({
   const biggest = sinks[0]?.totalMs ?? 0;
   const sinkRowClass =
     "grid h-7 w-full grid-cols-[minmax(0,3fr)_minmax(0,2fr)_5rem_2.5rem] items-center gap-x-3 rounded-sm px-2 text-start text-xs outline-none";
-  const shown = showAll ? sinks : sinks.slice(0, SINK_PAGE);
+  const shown = showAll ? sinks : majorSinks(sinks).slice(0, SINK_PAGE);
   return (
     <section className="mb-5">
       <h3 className="mb-1 px-2 text-xs font-medium text-foreground">
@@ -1235,7 +1194,7 @@ function TimeSinks({
           );
         })}
       </ul>
-      {sinks.length > SINK_PAGE ? (
+      {showAll || shown.length < sinks.length ? (
         <button
           type="button"
           className="mt-1 rounded-sm px-2 text-2xs text-muted-foreground hover:text-foreground"
