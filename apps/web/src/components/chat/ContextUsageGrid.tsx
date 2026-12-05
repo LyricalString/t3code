@@ -14,7 +14,11 @@ import { contextUsageQuery } from "../../state/contextUsage";
 import { useEnvironmentQuery } from "../../state/query";
 import { Button } from "../ui/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "../ui/collapsible";
-import { allocateContextCells, CONTEXT_GRID_COLUMNS } from "./ContextUsageGrid.logic";
+import {
+  allocateContextCells,
+  CONTEXT_GRID_COLUMNS,
+  sortContextCategories,
+} from "./ContextUsageGrid.logic";
 
 const CATEGORY_LABEL: Record<string, string> = {
   system_prompt: msg("System prompt"),
@@ -84,7 +88,8 @@ export function ContextUsageGrid({
   const gt = useGT();
   const locale = useLocale();
   const [highlighted, setHighlighted] = useState<string | null>(null);
-  const cells = allocateContextCells(usage.categories, usage.maxTokens);
+  const categories = sortContextCategories(usage.categories);
+  const cells = allocateContextCells(categories, usage.maxTokens);
   const kindById = new Map(usage.categories.map((category) => [category.id, category.kind]));
   const label = (category: ProviderContextUsageCategory) => {
     const key = CATEGORY_LABEL[category.id];
@@ -124,7 +129,7 @@ export function ContextUsageGrid({
         ))}
       </div>
       <ul className="flex flex-col text-xs">
-        {usage.categories.map((category) => (
+        {categories.map((category) => (
           <li
             key={category.id}
             onPointerEnter={() => setHighlighted(category.id)}
