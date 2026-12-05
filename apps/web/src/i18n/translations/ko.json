@@ -10040,6 +10040,8 @@
   "0d0ebe731397aaf5": "출력",
   "802d1e901743f5ab": "아직 턴이 없습니다",
   "76abcb81b9d99a7a": "에이전트가 작업하는 동안 추적이 채워집니다.",
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
+  "f000ac5c4163b5ff": "Load all turns",
   "45fadeb3f2729fc2": "시간",
   "b4ae29a86f8a6ade": "토큰",
   "f144193ca84271f5": "비용",

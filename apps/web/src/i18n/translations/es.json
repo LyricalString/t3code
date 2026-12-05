@@ -10659,6 +10659,8 @@
   "0d0ebe731397aaf5": "Salida",
   "802d1e901743f5ab": "Aún no hay turnos",
   "76abcb81b9d99a7a": "La traza se va completando mientras el agente trabaja.",
+  "a1c54a25b3495e6e": "Los turnos anteriores aún no están cargados, así que estos totales no los incluyen.",
+  "f000ac5c4163b5ff": "Cargar todos los turnos",
   "45fadeb3f2729fc2": "Hora",
   "b4ae29a86f8a6ade": "Tokens",
   "f144193ca84271f5": "Coste",

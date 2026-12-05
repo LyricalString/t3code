@@ -10743,6 +10743,8 @@
   "0d0ebe731397aaf5": "Sortie",
   "802d1e901743f5ab": "Aucun tour pour l’instant",
   "76abcb81b9d99a7a": "La trace se remplit au fur et à mesure que l’agent travaille.",
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
+  "f000ac5c4163b5ff": "Load all turns",
   "45fadeb3f2729fc2": "Heure",
   "b4ae29a86f8a6ade": "Tokens",
   "f144193ca84271f5": "Coût",

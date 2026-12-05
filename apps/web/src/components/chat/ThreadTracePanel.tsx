@@ -13,15 +13,22 @@ import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
 import { T, msg, useGT, useLocale, useMessages, type Msg } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
-import { useThreadStructures, useThreadVisibleTurnItems } from "../../state/entities";
+import {
+  useThreadHistory,
+  useThreadStructures,
+  useThreadVisibleTurnItems,
+} from "../../state/entities";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { modelPricesQuery } from "../../state/modelPrices";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
+import { threadEnvironment } from "../../state/threads";
+import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
+import { Button } from "../ui/button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import {
   deriveThreadTrace,
@@ -276,6 +283,30 @@ export function ThreadTracePanel({
     projection === null
       ? null
       : deriveThreadTrace(projection, nowMs, resolve, prices, workspaceRoot, children);
+  const history = useThreadHistory(threadRef);
+  const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
+    label: "load earlier thread history",
+    reportFailure: false,
+  });
+  const [loadingAll, setLoadingAll] = useState(false);
+  const loadAllAbort = useRef<AbortController | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Leaving Trace (a thread switch does too) stops paging the thread in.
+  useEffect(() => () => loadAllAbort.current?.abort(), []);
+  // Totals only cover turns the client holds, so the whole thread has to be paged in.
+  const loadAll = async () => {
+    if (threadRef === null) return;
+    const abort = new AbortController();
+    loadAllAbort.current = abort;
+    setLoadingAll(true);
+    for (let page = 0; page < 200; page += 1) {
+      const result = await loadEarlier(
+        { environmentId: threadRef.environmentId, input: { threadId: threadRef.threadId } },
+        { signal: abort.signal },
+      );
+      if (result._tag === "Failure" || result.value._tag !== "loaded") break;
+    }
+    if (!abort.signal.aborted) setLoadingAll(false);
+  };
   const [pickedMeasure, setMeasure] = useState<TraceMeasure | null>(null);
   const [toggledTurns, setOpenTurns] = useState<ReadonlySet<string> | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -358,6 +389,24 @@ export function ThreadTracePanel({
     <div className="flex min-h-0 flex-1 flex-col bg-background ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)">
       <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto w-full max-w-6xl px-3 py-3">
+          {history.hasMoreHistory ? (
+            <div className="mb-3 flex items-center gap-3 rounded-lg border border-border/60 px-3 py-2 text-xs text-muted-foreground">
+              <p className="min-w-0 flex-1">
+                <T>Earlier turns aren't loaded yet, so these totals leave them out.</T>
+                {history.error === null ? null : (
+                  <span className="ms-1 text-destructive">{history.error}</span>
+                )}
+              </p>
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={loadingAll || history.loading}
+                onClick={() => void loadAll()}
+              >
+                {loadingAll ? <T>Loading…</T> : <T>Load all turns</T>}
+              </Button>
+            </div>
+          ) : null}
           <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-6">
             <Stat label={gt`Active time`} value={formatDuration(trace.activeMs, resolve)}>
               {quietMs > IDLE_GAP_MS
