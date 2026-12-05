@@ -1,7 +1,7 @@
 import type { ProviderContextUsageCategory } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
-import { allocateContextCells } from "./ContextUsageGrid.logic";
+import { allocateContextCells, sortContextCategories } from "./ContextUsageGrid.logic";
 
 const category = (
   id: string,
@@ -54,5 +54,31 @@ describe("allocateContextCells", () => {
     expect(cells).toHaveLength(10);
     expect(cells.filter((cell) => cell === "autocompact_buffer")).toHaveLength(3);
     expect(cells.filter((cell) => cell === "messages")).toHaveLength(7);
+  });
+});
+
+describe("sortContextCategories", () => {
+  it("orders used rows and their items by tokens, keeping free space and reserve last", () => {
+    const sorted = sortContextCategories([
+      category("system_prompt", "used", 4),
+      {
+        ...category("skills", "used", 7),
+        items: [
+          { label: "a", tokens: 1 },
+          { label: "b", tokens: 6 },
+        ],
+      },
+      category("messages", "used", 49),
+      category("autocompact_buffer", "buffer", 33),
+      category("free_space", "free", 46),
+    ]);
+    expect(sorted.map((row) => row.id)).toEqual([
+      "messages",
+      "skills",
+      "system_prompt",
+      "autocompact_buffer",
+      "free_space",
+    ]);
+    expect(sorted[1]?.items.map((item) => item.label)).toEqual(["b", "a"]);
   });
 });
