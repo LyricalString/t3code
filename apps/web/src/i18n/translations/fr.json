@@ -23332,7 +23332,6 @@
   "9f14d376c476855e": "Outils",
   "7b1be7423c10f2eb": "Fichiers mémoire",
   "33ca2955ef490a23": "Espace libre",
-  "947fd7e82c496aac": "Ce fournisseur n’indique pas le coût de chaque tour. Définissez un prix pour ce modèle sur la page Utilisation pour le voir ici.",
   "e22d4d301b637e7a": "Réserve de compactage automatique",
   "bb11236bc2ce055a": "Compacter",
   "e2fe570c0c73733f": "Model, between steps",
@@ -23369,5 +23368,6 @@
     "Le temps actif exclut les périodes de ",
     ["minutes"],
     "+ minutes sans aucune activité."
-  ]
+  ],
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
 }

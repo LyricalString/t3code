@@ -23225,7 +23225,6 @@
   "d341344f55269bab": "Modelo",
   "d42e76ad46673854": "No hay pasos registrados en este turno.",
   "d6b034f81fcd9228": "Respuesta",
-  "947fd7e82c496aac": "Este proveedor no informa el coste de cada turno. Pon un precio para este modelo en la página Uso para verlo aquí.",
   "33ca2955ef490a23": "Espacio libre",
   "64f0f8d3cb00d129": "Comandos",
   "4c97450501fbb105": "Lectura de caché",
@@ -23260,5 +23259,6 @@
   "0e507e7f95ddc7b4": ["+", ["quiet"], " de inactividad"],
   "d557ac7cd4c83774": "coste contabilizado en este hilo",
   "5b245cf7a6c88a3d": "hilo propio",
-  "197b9350825945cc": [["count"], " llamadas a herramientas"]
+  "197b9350825945cc": [["count"], " llamadas a herramientas"],
+  "d577646b89cff577": "Un modelo de este hilo no tiene precio conocido. Pon uno en la página de Uso para ver aquí el coste."
 }

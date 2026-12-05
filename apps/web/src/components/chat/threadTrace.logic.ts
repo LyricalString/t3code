@@ -316,6 +316,19 @@ function runUsage(
   return { usage, cost: priced ? cost : null };
 }
 
+/** The models runUsage prices, sorted so equal sets share one price query. */
+export function traceModels(projections: readonly Projection[]): string[] {
+  const models = new Set<string>();
+  for (const projection of projections) {
+    for (const run of projection.runs) models.add(run.modelSelection.model);
+    for (const turn of projection.providerTurns) {
+      const model = turn.turnTokenUsage?.models?.[0];
+      if (model) models.add(model);
+    }
+  }
+  return [...models].filter((model) => model.trim() !== "").sort();
+}
+
 /** Longer than this with no step running is the turn sitting open, not the model generating. */
 export const IDLE_GAP_MS = 5 * 60_000;
 

@@ -23217,7 +23217,6 @@
   "e2fe570c0c73733f": "Model, between steps",
   "89f0023c59f343a1": "Quiet",
   "9f14d376c476855e": "Ferramentas",
-  "947fd7e82c496aac": "Este provedor não informa o custo de cada turno. Defina um preço para este modelo na página Uso para vê-lo aqui.",
   "bb11236bc2ce055a": "Compactar",
   "3e744a52a82d9f09": "Entrada",
   "d341344f55269bab": "Modelo",
@@ -23267,5 +23266,6 @@
     ["minutes"],
     "+ minutos sem nada em execução."
   ],
-  "0a5c2d1a03876bbb": "Turnos"
+  "0a5c2d1a03876bbb": "Turnos",
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
 }

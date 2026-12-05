@@ -459,6 +459,7 @@ import {
   ListTextGeneratorModelsInput,
   ListTextGeneratorModelsResult,
   TextGeneratorError,
+  UsageModelPriceOverride,
 } from "./settings.ts";
 import {
   WorkflowAnswerInput,
@@ -706,6 +707,7 @@ export const WS_METHODS = {
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
+  serverGetModelPrices: "server.getModelPrices",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -1356,6 +1358,13 @@ const WsServerGetUsageSummaryRpc = Rpc.make(WS_METHODS.serverGetUsageSummary, {
 const WsServerRefreshUsageRatesRpc = Rpc.make(WS_METHODS.serverRefreshUsageRates, {
   payload: Schema.Struct({}),
   success: UsagePricing,
+  error: EnvironmentAuthorizationError,
+});
+
+/** Per-million base rates (standard speed, no context tiers) the Usage page uses; unpriced models are omitted. */
+const WsServerGetModelPricesRpc = Rpc.make(WS_METHODS.serverGetModelPrices, {
+  payload: Schema.Struct({ models: Schema.Array(TrimmedNonEmptyString) }),
+  success: Schema.Record(Schema.String, UsageModelPriceOverride),
   error: EnvironmentAuthorizationError,
 });
 
@@ -2875,6 +2884,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerPrepareTriageRpc,
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
+  WsServerGetModelPricesRpc,
   WsServerSignalProcessRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,

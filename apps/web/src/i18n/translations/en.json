@@ -22908,7 +22908,6 @@
   "d650cfbfe6f98104": "Sub-agents",
   "74dadde9f8390c68": "Turns",
   "e2fe570c0c73733f": "Model, between steps",
-  "947fd7e82c496aac": "This provider doesn't report what each turn cost. Set a price for this model on the Usage page to see it here.",
   "8fd25ad924f04fd6": "Cache write",
   "2d0d07d1fe8c85f3": "Output",
   "bb11236bc2ce055a": "Compact",
@@ -22948,5 +22947,6 @@
     "+ minutes with nothing running."
   ],
   "5b245cf7a6c88a3d": "own thread",
-  "197b9350825945cc": [["count"], " tool calls"]
+  "197b9350825945cc": [["count"], " tool calls"],
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
 }

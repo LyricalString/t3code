@@ -23093,7 +23093,6 @@
   "2574d2ddf95490ad": "Reserv för komprimering",
   "ea72add90d39058f": ["Slowest ", ["shown"], " of ", ["count"]],
   "18e657c40b9411fd": "Resonemang",
-  "947fd7e82c496aac": "Den här leverantören rapporterar inte vad varje tur kostade. Ange ett pris för modellen på sidan Användning för att se det här.",
   "3d9a5f0a58c2fd27": "Öppna dess tråd",
   "197b9350825945cc": [["count"], " verktygsanrop"],
   "7618c9dabf2a58ae": [["count"], " fler typer, ", ["time"]],
@@ -23115,5 +23114,6 @@
     "Aktiv tid hoppar över perioder på ",
     ["minutes"],
     "+ minuter utan något som körs."
-  ]
+  ],
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
 }

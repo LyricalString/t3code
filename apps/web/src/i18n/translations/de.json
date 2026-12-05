@@ -23282,7 +23282,6 @@
   "84173d68900b5a55": "Nachrichten",
   "d6b034f81fcd9228": "Antwort",
   "d341344f55269bab": "Modell",
-  "947fd7e82c496aac": "Dieser Anbieter meldet nicht, was jeder Turn gekostet hat. Lege auf der Seite „Nutzung“ einen Preis für dieses Modell fest, um es hier zu sehen.",
   "5c6c9c1200507768": ["Show all (", ["count"], ")"],
   "d4d1dccfcf1729bb": "Systemwerkzeuge",
   "d42e76ad46673854": "Für diesen Turn wurden keine Schritte aufgezeichnet.",
@@ -23325,5 +23324,6 @@
   ],
   "4c84cd74424b2bd1": [["count"], " delegiert"],
   "0e507e7f95ddc7b4": ["+", ["quiet"], " Leerlauf"],
-  "3c63587958996e37": "in diesem Thread"
+  "3c63587958996e37": "in diesem Thread",
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
 }
