@@ -683,6 +683,10 @@
       "types": "./src/pullRequestSelection.ts",
       "default": "./src/pullRequestSelection.ts"
     },
+    "./model-brands": {
+      "types": "./src/modelBrands.ts",
+      "default": "./src/modelBrands.ts"
+    },
     "./provider-clients": {
       "types": "./src/providerClients.ts",
       "default": "./src/providerClients.ts"

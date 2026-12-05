@@ -1945,6 +1945,7 @@ function ThreadDetailBody(
                     >
                       <ProviderSubagentBar
                         provider={providerSubagentProvider ?? null}
+                        model={props.selectedThread.modelSelection.model}
                         modelLabel={
                           providerSubagentCatalogModel?.name ??
                           formatModelSlugName(props.selectedThread.modelSelection.model)

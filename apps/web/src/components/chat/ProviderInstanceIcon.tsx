@@ -5,6 +5,7 @@ import {
   providerAccentForegroundColor,
   providerInstanceInitials,
 } from "@t3tools/client-runtime/state/provider-instance-display";
+import { modelBrandForSlug } from "@t3tools/client-runtime/model-brands";
 
 import { ProviderDriverKind } from "@t3tools/contracts";
 import {
@@ -89,6 +90,8 @@ export function resolveProviderInstanceAcpRegistryIconUrl(input: {
 export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   driverKind: ProviderDriverKind;
   displayName: string;
+  /** A routed model from another lab (e.g. DeepSeek via Claude Code) takes the logo; the harness drops to the corner. */
+  model?: string | null | undefined;
   accentColor?: string | undefined;
   acpRegistryAgentId?: string | undefined;
   acpRegistryIconUrl?: string | undefined;
@@ -115,6 +118,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   const isAcpRegistry = props.driverKind === "acpRegistry";
   // A custom OpenAI-compatible endpoint has no brand: show its name, marked with the protocol.
   const isCustomEndpoint = props.driverKind === "openaiCompatible";
+  const modelBrand = modelBrandForSlug(props.model);
   const acpRegistryIconUrl = resolveProviderInstanceAcpRegistryIconUrl({
     driverKind: props.driverKind,
     agentId: props.acpRegistryAgentId,
@@ -130,7 +134,32 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
       style={accentStyle}
       data-provider-accent-color={accentColor}
     >
-      {isAcpRegistry ? (
+      {modelBrand ? (
+        <>
+          <ProviderPackageIcon
+            icon={modelBrand.icon}
+            className={cn("size-5 shrink-0", iconClassName)}
+            aria-label={modelBrand.label}
+          />
+          {packageIcon || Icon ? (
+            <span
+              className={cn(
+                "pointer-events-none absolute right-[-0.3125rem] bottom-[-0.3125rem] z-10 flex size-3 items-center justify-center rounded-full border bg-card shadow-sm",
+                props.size === "compact" && "right-[-0.1875rem] bottom-[-0.1875rem]",
+                props.badgeClassName,
+              )}
+              style={{ borderColor: indicatorBackground }}
+              aria-hidden
+            >
+              {packageIcon ? (
+                <ProviderPackageIcon icon={packageIcon} className="size-2" />
+              ) : Icon ? (
+                <Icon className={cn("size-2", PROVIDER_TEXT_COLOR_BY_PROVIDER[props.driverKind])} />
+              ) : null}
+            </span>
+          ) : null}
+        </>
+      ) : isAcpRegistry ? (
         <AcpRegistryAgentIcon
           className={cn("size-5 rounded-none bg-transparent", iconClassName)}
           fallbackClassName="size-full"
@@ -172,7 +201,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
           {providerInstanceInitials(props.displayName)}
         </span>
       )}
-      {isCustomEndpoint ? null : props.showBadge ? (
+      {isCustomEndpoint || modelBrand ? null : props.showBadge ? (
         <span
           className={cn(
             "pointer-events-none absolute right-0 bottom-0 z-10 flex h-3.5 min-w-3.5 items-center justify-center rounded-full border px-0.5 text-4xs font-semibold leading-none shadow-sm",
