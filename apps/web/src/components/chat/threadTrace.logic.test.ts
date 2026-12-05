@@ -21,9 +21,11 @@ import {
   commandHead,
   distinctLabels,
   deriveThreadTrace,
-  stepSpan,
+  foldedAxis,
   traceSinks,
   turnActivity,
+  turnLanes,
+  type ThreadTrace,
   type TraceRow,
 } from "./threadTrace.logic";
 
@@ -299,6 +301,55 @@ describe("deriveThreadTrace", () => {
     expect(tool?.parentId).toBe(subagent?.id);
   });
 
+  it("credits a delegated sub-agent with its own thread's time, tokens, and cost", () => {
+    const child = {
+      activeMs: 90_000,
+      tokens: 5_000,
+      costUsd: 0.42,
+      stepCount: 3,
+      rows: [],
+    } as unknown as ThreadTrace;
+    const trace = deriveThreadTrace(
+      makeProjection({
+        runs: [makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" })],
+        items: [],
+        subagents: [
+          {
+            id: NodeId.make("agent-1"),
+            runId: RunId.make("run-1"),
+            origin: "app_owned",
+            childThreadId: ThreadId.make("child-thread"),
+            prompt: "Review the diff\nand report",
+            title: "Review",
+            model: "deepseek-v4",
+            status: "completed",
+            startedAt: at("2026-01-01T00:00:00Z"),
+            completedAt: at("2026-01-01T00:05:00Z"),
+          } as unknown as OrchestrationV2Subagent,
+        ],
+      }),
+      NOW,
+      undefined,
+      null,
+      undefined,
+      new Map([["child-thread", child]]),
+    );
+
+    expect(trace.agents).toMatchObject([
+      {
+        label: "Review",
+        task: "Review the diff",
+        model: "deepseek-v4",
+        delegated: true,
+        activeMs: 90_000,
+        tokens: 5_000,
+        costUsd: 0.42,
+        stepCount: 3,
+      },
+    ]);
+    expect(trace.rows.find((row) => row.kind === "subagent")?.costUsd).toBe(0.42);
+  });
+
   it("sums provider turn usage through the run's attempts and ignores context pressure", () => {
     const trace = deriveThreadTrace(
       makeProjection({
@@ -492,6 +543,8 @@ function row(input: Partial<TraceRow> & Pick<TraceRow, "id">): TraceRow {
     startedAtMs: null,
     endedAtMs: null,
     durationMs: null,
+    activeMs: null,
+    subagentId: null,
     tokens: null,
     costUsd: null,
     usage: null,
@@ -505,53 +558,56 @@ function row(input: Partial<TraceRow> & Pick<TraceRow, "id">): TraceRow {
 
 const TURN = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 1_000, endedAtMs: 2_000 });
 
-describe("stepSpan", () => {
-  it("places a step in its turn's window, clamped to it", () => {
-    expect(stepSpan(row({ id: "a", startedAtMs: 1_250, endedAtMs: 1_500 }), TURN)).toEqual({
-      start: 0.25,
-      size: 0.25,
-    });
-    expect(
-      stepSpan(row({ id: "b", startedAtMs: 1_900, endedAtMs: 3_000 }), TURN)?.size,
-    ).toBeCloseTo(0.1, 10);
-    expect(stepSpan(row({ id: "c" }), TURN)).toBeNull();
-  });
-});
-
 describe("turnActivity", () => {
-  it("merges touching steps of one kind and keeps failures apart", () => {
-    const segments = turnActivity(TURN, [
-      row({ id: "a", startedAtMs: 1_000, endedAtMs: 1_100 }),
-      row({ id: "b", startedAtMs: 1_100, endedAtMs: 1_200 }),
-      row({ id: "c", startedAtMs: 1_200, endedAtMs: 1_300, status: "failed" }),
-      row({ id: "d", category: "edit", startedAtMs: 1_500, endedAtMs: 1_600 }),
-      row({ id: "nested", depth: 2, startedAtMs: 1_700, endedAtMs: 1_800 }),
-    ]);
+  it("merges touching steps of one kind on the folded clock and keeps failures apart", () => {
+    const hour = 60 * 60_000;
+    const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: hour });
+    const steps = [
+      row({ id: "a", startedAtMs: 0, endedAtMs: 30_000 }),
+      row({ id: "b", startedAtMs: 30_000, endedAtMs: 60_000 }),
+      row({ id: "c", startedAtMs: hour - 60_000, endedAtMs: hour, status: "failed" }),
+    ];
+    const axis = foldedAxis(turn, steps);
+    if (axis === null) throw new Error("no axis");
 
-    expect(segments.map((segment) => [segment.category, segment.failed])).toEqual([
-      ["command", false],
-      ["command", true],
-      ["edit", false],
+    expect(turnActivity(steps, axis)).toEqual([
+      { start: 0, size: 0.5, category: "command", failed: false },
+      { start: 0.5, size: 0.5, category: "command", failed: true },
     ]);
-    expect(segments[0]?.size).toBeCloseTo(0.2, 10);
   });
 });
 
-describe("idle time", () => {
-  it("counts long gaps with nothing running as idle, not model time", () => {
+describe("foldedAxis", () => {
+  it("cuts long quiet stretches out of a turn's clock and marks where", () => {
     const hour = 60 * 60_000;
-    const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: 2 * hour });
-    const segments = turnActivity(turn, [
-      row({ id: "a", startedAtMs: 60_000, endedAtMs: 120_000 }),
-      row({ id: "b", startedAtMs: hour + 120_000, endedAtMs: hour + 180_000 }),
-    ]);
+    const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: hour });
+    const steps = [
+      row({ id: "a", startedAtMs: 0, endedAtMs: 60_000 }),
+      row({ id: "b", startedAtMs: hour - 60_000, endedAtMs: hour }),
+    ];
+    const axis = foldedAxis(turn, steps);
 
-    expect(segments.map((segment) => segment.category)).toEqual([
-      "command",
-      "idle",
-      "command",
-      "idle",
-    ]);
+    expect(axis?.totalMs).toBe(120_000);
+    expect(axis?.breaks).toEqual([{ at: 0.5, ms: hour - 120_000 }]);
+    expect(axis?.place(hour - 30_000)).toBe(0.75);
+  });
+});
+
+describe("turnLanes", () => {
+  it("puts repeated runs of one command on one lane", () => {
+    const turn = row({ id: "turn", depth: 0, kind: "turn", startedAtMs: 0, endedAtMs: 4_000 });
+    const steps = [
+      row({ id: "t1", group: "bun test", startedAtMs: 1_000, endedAtMs: 2_000 }),
+      row({ id: "t2", group: "bun test", startedAtMs: 3_000, endedAtMs: 4_000 }),
+      row({ id: "ls", group: "ls", startedAtMs: 0, endedAtMs: 500 }),
+    ];
+    const axis = foldedAxis(turn, steps);
+    if (axis === null) throw new Error("no axis");
+    const { lanes, rest } = turnLanes(steps, axis, 1);
+
+    expect(lanes.map((lane) => lane.sink.label)).toEqual(["bun test"]);
+    expect(lanes[0]?.marks.map((mark) => mark.start)).toEqual([0.25, 0.75]);
+    expect(rest.map((sink) => sink.label)).toEqual(["ls"]);
   });
 });
 
@@ -563,6 +619,11 @@ describe("commandHead", () => {
     expect(commandHead("CI=1 git -C /work/repo status --short")).toBe("git status");
     expect(commandHead("rg -n 'foo' src | head")).toBe("rg");
     expect(commandHead("ls")).toBe("ls");
+    expect(
+      commandHead("W=/work/wt; bun --cwd=$W --no-env-file run --silent dy test packages/a.test.ts"),
+    ).toBe("bun run dy test");
+    expect(commandHead("W=/work/wt; git -C $W log --oneline -3; git -C $W status")).toBe("git log");
+    expect(commandHead("python3 coordinador list 2>&1")).toBe("python3 coordinador list");
   });
 });
 

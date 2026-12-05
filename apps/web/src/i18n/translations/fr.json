@@ -10709,22 +10709,35 @@
   "3e744a52a82d9f09": "Entrée",
   "8fd25ad924f04fd6": "Écriture du cache",
   "2d0d07d1fe8c85f3": "Sortie",
+  "9a15eada14cc8aa4": "Temps actif",
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " de temps mort"],
+  "d57eef71f53204b9": "Coût",
+  "1f0e4763b53dc0d6": [["own"], " ici"],
+  "f22f04439026c7a9": "Tokens",
+  "0a5c2d1a03876bbb": "Tours",
+  "ba2e438fdf4bed98": "Appels d’outils",
+  "ca9601464002b51d": "Sous-agents",
+  "4c84cd74424b2bd1": [["count"], " délégués"],
   "2428e06e5105b06e": "Mesure de la trace",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tour"],
-        "other": [["count"], " tours"]
-      }
-    ]
+  "6ac2eb0993df80eb": [
+    "Le temps actif exclut les périodes de ",
+    ["minutes"],
+    "+ minutes sans aucune activité."
   ],
+  "b5f614ed7f2d1a48": [
+    ["count"],
+    " tours, y compris les sous-agents qui s’exécutent à l’intérieur"
+  ],
+  "5b245cf7a6c88a3d": "son propre fil",
+  "3c63587958996e37": "dans ce fil",
+  "197b9350825945cc": [["count"], " appels d’outils"],
   "c777dcec7fc957e8": [["tokens"], " tokens"],
-  "835d3e4f183384a1": ["Afficher plus (", ["count"], " restants)"],
-  "e2fe570c0c73733f": "Model, between steps",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
+  "d557ac7cd4c83774": "coût compté dans ce fil",
+  "f0af37b151870f35": [["count"], " étapes en ", ["kinds"], " types"],
+  "afb71063a3b87911": [["quiet"], " de temps mort replié"],
   "ea72add90d39058f": ["Slowest ", ["shown"], " of ", ["count"]],
+  "7618c9dabf2a58ae": [["count"], " types de plus, ", ["time"]],
+  "e2fe570c0c73733f": "Model, between steps",
   "5c6c9c1200507768": ["Show all (", ["count"], ")"],
   "84f46bbfb6d142e3": "Entrée",
   "0d0ebe731397aaf5": "Sortie",
@@ -10737,6 +10750,9 @@
   "fc8d93f8918fdff7": "Ce fournisseur n’indique pas l’utilisation de tokens de ses tours.",
   "0d3b57ca79015759": "Le fournisseur indique un total pour toute la conversation. Définissez un prix pour ce modèle sur la page Utilisation pour voir chaque tour.",
   "947fd7e82c496aac": "Ce fournisseur n’indique pas le coût de chaque tour. Définissez un prix pour ce modèle sur la page Utilisation pour le voir ici.",
+  "83b8f556001de910": "Qui l’a consommé",
+  "21a392236b8f4581": "Ce fil",
+  "3d9a5f0a58c2fd27": "Ouvrir son fil",
   "d42e76ad46673854": "Aucune étape enregistrée pour ce tour.",
   "d8515cdc5f28e013": "Where the time went",
   "8e1028feb84e9b51": "Aucun aperçu pour cette étape.",
@@ -10912,7 +10928,6 @@
   "a2aaca7ff8310186": "Ouvrir la discussion",
   "3a02a2fef4bc8115": "Activité",
   "2e3883e61e916493": "image",
-  "ba2e438fdf4bed98": "Appels d’outils",
   "f4863adc6ba72b82": "Script de configuration",
   "573cc24c455d486e": [
     "La configuration en arrière-plan est toujours en cours : ",
@@ -21711,9 +21726,7 @@
   ],
   "8bd6f07136317c8f": "Aucun fournisseur des environnements sélectionnés ne signale de limites d’abonnement.",
   "87f5d0c61b335f38": "Consultez l’utilisation dans ChatGPT avec votre compte connecté.",
-  "d57eef71f53204b9": "Coût",
   "794c799ae95f95cd": "Sans prix",
-  "f22f04439026c7a9": "Tokens",
   "ccc3d1ee721610e0": "Pour 1 M de tokens",
   "d2ab31a194e6bdba": "Succès de cache",
   "b8edb943bfbbf168": [["share"], " du coût"],
