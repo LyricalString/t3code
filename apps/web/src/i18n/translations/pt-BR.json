@@ -23200,16 +23200,6 @@
   "8d10495b24efec08": "Substituído",
   "83e3a4335942b695": "Concluído",
   "535779af1b8c6db1": "Preparando",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " turno"],
-        "other": [["count"], " turnos"]
-      }
-    ]
-  ],
   "acdae5e33e32046a": "Cancelada",
   "c45b49b55c55502d": "Tarefas",
   "b935b0c123ea30de": "Executando",
@@ -23230,13 +23220,11 @@
   "947fd7e82c496aac": "Este provedor não informa o custo de cada turno. Defina um preço para este modelo na página Uso para vê-lo aqui.",
   "bb11236bc2ce055a": "Compactar",
   "3e744a52a82d9f09": "Entrada",
-  "835d3e4f183384a1": ["Mostrar mais (", ["count"], " restantes)"],
   "d341344f55269bab": "Modelo",
   "2574d2ddf95490ad": "Reserva de compactação",
   "88cb86e66e2a0d5e": "Busca",
   "7b1be7423c10f2eb": "Arquivos de memória",
   "18e657c40b9411fd": "Raciocínio",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "e22d4d301b637e7a": "Reserva de compactação automática",
   "d7e6134bc4c54d27": "Instruções MCP",
   "9bd8e564bd660cbc": "Edições",
@@ -23257,5 +23245,27 @@
   "d4d1dccfcf1729bb": "Ferramentas do sistema",
   "d6b034f81fcd9228": "Resposta",
   "8bd9140ec4475504": "Outros",
-  "5c6c9c1200507768": ["Show all (", ["count"], ")"]
+  "5c6c9c1200507768": ["Show all (", ["count"], ")"],
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " de inatividade"],
+  "83b8f556001de910": "Quem gastou",
+  "d557ac7cd4c83774": "custo contabilizado nesta thread",
+  "7618c9dabf2a58ae": [["count"], " tipos a mais, ", ["time"]],
+  "3d9a5f0a58c2fd27": "Abrir a thread dela",
+  "4c84cd74424b2bd1": [["count"], " delegados"],
+  "5b245cf7a6c88a3d": "thread própria",
+  "197b9350825945cc": [["count"], " chamadas de ferramenta"],
+  "b5f614ed7f2d1a48": [["count"], " turnos, incluindo os subagentes que rodam dentro dela"],
+  "9a15eada14cc8aa4": "Tempo ativo",
+  "afb71063a3b87911": [["quiet"], " de inatividade recolhido"],
+  "3c63587958996e37": "nesta thread",
+  "ca9601464002b51d": "Subagentes",
+  "1f0e4763b53dc0d6": [["own"], " aqui"],
+  "f0af37b151870f35": [["count"], " etapas em ", ["kinds"], " tipos"],
+  "21a392236b8f4581": "Esta thread",
+  "6ac2eb0993df80eb": [
+    "O tempo ativo ignora trechos de ",
+    ["minutes"],
+    "+ minutos sem nada em execução."
+  ],
+  "0a5c2d1a03876bbb": "Turnos"
 }

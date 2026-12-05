@@ -23200,16 +23200,6 @@
   "3323b5ea9c05b890": "Búsqueda web",
   "673b904e2c2cbef3": "Razonamiento",
   "37e037188128d465": "Subagente",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " turno"],
-        "other": [["count"], " turnos"]
-      }
-    ]
-  ],
   "76abcb81b9d99a7a": "La traza se va completando mientras el agente trabaja.",
   "c45458479459e3f9": "Chat",
   "83e3a4335942b695": "Completado",
@@ -23226,7 +23216,6 @@
   "7b1be7423c10f2eb": "Archivos de memoria",
   "e2fe570c0c73733f": "Model, between steps",
   "8bd9140ec4475504": "Otros",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "9f14d376c476855e": "Herramientas",
   "84173d68900b5a55": "Mensajes",
   "bb11236bc2ce055a": "Compactar",
@@ -23237,7 +23226,6 @@
   "d42e76ad46673854": "No hay pasos registrados en este turno.",
   "d6b034f81fcd9228": "Respuesta",
   "947fd7e82c496aac": "Este proveedor no informa el coste de cada turno. Pon un precio para este modelo en la página Uso para verlo aquí.",
-  "835d3e4f183384a1": ["Mostrar más (", ["count"], " restantes)"],
   "33ca2955ef490a23": "Espacio libre",
   "64f0f8d3cb00d129": "Comandos",
   "4c97450501fbb105": "Lectura de caché",
@@ -23250,5 +23238,27 @@
   "88cb86e66e2a0d5e": "Búsqueda",
   "756d835d9b447145": "Agentes personalizados",
   "2574d2ddf95490ad": "Reserva de compactación",
-  "efe68a5abe55a3c9": "Herramientas MCP"
+  "efe68a5abe55a3c9": "Herramientas MCP",
+  "83b8f556001de910": "Quién lo consumió",
+  "b5f614ed7f2d1a48": [["count"], " turnos, incluidos los subagentes que se ejecutan dentro de él"],
+  "7618c9dabf2a58ae": [["count"], " tipos más, ", ["time"]],
+  "21a392236b8f4581": "Este hilo",
+  "3c63587958996e37": "en este hilo",
+  "0a5c2d1a03876bbb": "Turnos",
+  "4c84cd74424b2bd1": [["count"], " delegados"],
+  "afb71063a3b87911": [["quiet"], " de inactividad colapsado"],
+  "f0af37b151870f35": [["count"], " pasos en ", ["kinds"], " tipos"],
+  "1f0e4763b53dc0d6": [["own"], " aquí"],
+  "ca9601464002b51d": "Subagentes",
+  "3d9a5f0a58c2fd27": "Abrir su hilo",
+  "6ac2eb0993df80eb": [
+    "El tiempo activo omite tramos de ",
+    ["minutes"],
+    "+ minutos sin actividad."
+  ],
+  "9a15eada14cc8aa4": "Tiempo activo",
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " de inactividad"],
+  "d557ac7cd4c83774": "coste contabilizado en este hilo",
+  "5b245cf7a6c88a3d": "hilo propio",
+  "197b9350825945cc": [["count"], " llamadas a herramientas"]
 }

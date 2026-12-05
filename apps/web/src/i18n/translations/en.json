@@ -22886,16 +22886,6 @@
   "36530fbefc3d963a": "File search",
   "3323b5ea9c05b890": "Web search",
   "8e1028feb84e9b51": "No preview for this step.",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " turn"],
-        "other": [["count"], " turns"]
-      }
-    ]
-  ],
   "2428e06e5105b06e": "Trace measure",
   "592a6c75c754223a": "Step",
   "37e037188128d465": "Sub-agent",
@@ -22917,7 +22907,6 @@
   "64f0f8d3cb00d129": "Commands",
   "d650cfbfe6f98104": "Sub-agents",
   "74dadde9f8390c68": "Turns",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "e2fe570c0c73733f": "Model, between steps",
   "947fd7e82c496aac": "This provider doesn't report what each turn cost. Set a price for this model on the Usage page to see it here.",
   "8fd25ad924f04fd6": "Cache write",
@@ -22934,9 +22923,30 @@
   "d341344f55269bab": "Model",
   "89f0023c59f343a1": "Quiet",
   "18e657c40b9411fd": "Reasoning",
-  "835d3e4f183384a1": ["Show more (", ["count"], " left)"],
   "d4d1dccfcf1729bb": "System tools",
   "84173d68900b5a55": "Messages",
   "af8cf253663d2106": "System prompt",
-  "d42e76ad46673854": "No steps recorded for this turn."
+  "d42e76ad46673854": "No steps recorded for this turn.",
+  "4c84cd74424b2bd1": [["count"], " delegated"],
+  "0a5c2d1a03876bbb": "Turns",
+  "21a392236b8f4581": "This thread",
+  "7618c9dabf2a58ae": [["count"], " more kinds, ", ["time"]],
+  "ca9601464002b51d": "Sub-agents",
+  "83b8f556001de910": "Who spent it",
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " quiet"],
+  "9a15eada14cc8aa4": "Active time",
+  "3d9a5f0a58c2fd27": "Open its thread",
+  "1f0e4763b53dc0d6": [["own"], " here"],
+  "3c63587958996e37": "inside this thread",
+  "afb71063a3b87911": [["quiet"], " quiet folded"],
+  "b5f614ed7f2d1a48": [["count"], " turns, including sub-agents that run inside it"],
+  "d557ac7cd4c83774": "cost counted in this thread",
+  "f0af37b151870f35": [["count"], " steps in ", ["kinds"], " kinds"],
+  "6ac2eb0993df80eb": [
+    "Active time leaves out stretches of ",
+    ["minutes"],
+    "+ minutes with nothing running."
+  ],
+  "5b245cf7a6c88a3d": "own thread",
+  "197b9350825945cc": [["count"], " tool calls"]
 }

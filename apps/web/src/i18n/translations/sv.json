@@ -23029,16 +23029,6 @@
   "e2fc54cf99f1e489": "Komprimering",
   "fc8d93f8918fdff7": "Den här leverantören rapporterar inte tokenanvändning för sina omgångar.",
   "5bd841a1eaed347e": "Filändring",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " omgång"],
-        "other": [["count"], " omgångar"]
-      }
-    ]
-  ],
   "355ae3c13dbc137e": "Trådvy",
   "2d6dd4165f695785": "Väntar",
   "8d10495b24efec08": "Ersatt",
@@ -23082,7 +23072,6 @@
   "5c6c9c1200507768": ["Show all (", ["count"], ")"],
   "d4d1dccfcf1729bb": "Systemverktyg",
   "bb11236bc2ce055a": "Komprimera",
-  "835d3e4f183384a1": ["Visa fler (", ["count"], " kvar)"],
   "d341344f55269bab": "Modell",
   "1a3f490e831a2a0c": "Väntar på dig",
   "33ca2955ef490a23": "Ledigt utrymme",
@@ -23094,7 +23083,6 @@
   "756d835d9b447145": "Egna agenter",
   "d650cfbfe6f98104": "Underagenter",
   "64f0f8d3cb00d129": "Kommandon",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "d7e6134bc4c54d27": "MCP-instruktioner",
   "9bd8e564bd660cbc": "Ändringar",
   "2d0d07d1fe8c85f3": "Utdata",
@@ -23105,5 +23093,27 @@
   "2574d2ddf95490ad": "Reserv för komprimering",
   "ea72add90d39058f": ["Slowest ", ["shown"], " of ", ["count"]],
   "18e657c40b9411fd": "Resonemang",
-  "947fd7e82c496aac": "Den här leverantören rapporterar inte vad varje tur kostade. Ange ett pris för modellen på sidan Användning för att se det här."
+  "947fd7e82c496aac": "Den här leverantören rapporterar inte vad varje tur kostade. Ange ett pris för modellen på sidan Användning för att se det här.",
+  "3d9a5f0a58c2fd27": "Öppna dess tråd",
+  "197b9350825945cc": [["count"], " verktygsanrop"],
+  "7618c9dabf2a58ae": [["count"], " fler typer, ", ["time"]],
+  "f0af37b151870f35": [["count"], " steg i ", ["kinds"], " typer"],
+  "21a392236b8f4581": "Den här tråden",
+  "4c84cd74424b2bd1": [["count"], " delegerade"],
+  "5b245cf7a6c88a3d": "egen tråd",
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " inaktivitet"],
+  "9a15eada14cc8aa4": "Aktiv tid",
+  "afb71063a3b87911": [["quiet"], " inaktivitet ihopfälld"],
+  "ca9601464002b51d": "Underagenter",
+  "1f0e4763b53dc0d6": [["own"], " här"],
+  "d557ac7cd4c83774": "kostnad räknas i den här tråden",
+  "83b8f556001de910": "Vem som förbrukade det",
+  "0a5c2d1a03876bbb": "Turer",
+  "b5f614ed7f2d1a48": [["count"], " turer, inklusive underagenter som körs inuti den"],
+  "3c63587958996e37": "i den här tråden",
+  "6ac2eb0993df80eb": [
+    "Aktiv tid hoppar över perioder på ",
+    ["minutes"],
+    "+ minuter utan något som körs."
+  ]
 }

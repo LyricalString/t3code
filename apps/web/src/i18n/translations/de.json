@@ -23234,16 +23234,6 @@
   "aef880ea5764d8c4": "Wähle zuerst einen Lauf aus",
   "e5998552f8cae195": "Umgebung konnte nicht umbenannt werden",
   "1f756cddcf5cbbd2": "Codex-Einrichtung konnte nicht gespeichert werden",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " Runde"],
-        "other": [["count"], " Runden"]
-      }
-    ]
-  ],
   "c45b49b55c55502d": "Aufgaben",
   "b935b0c123ea30de": "Läuft",
   "c777dcec7fc957e8": [["tokens"], " Tokens"],
@@ -23298,14 +23288,12 @@
   "d42e76ad46673854": "Für diesen Turn wurden keine Schritte aufgezeichnet.",
   "756d835d9b447145": "Eigene Agenten",
   "7b1be7423c10f2eb": "Speicherdateien",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "33ca2955ef490a23": "Freier Platz",
   "18e657c40b9411fd": "Denken",
   "3e744a52a82d9f09": "Eingabe",
   "d8515cdc5f28e013": "Where the time went",
   "74dadde9f8390c68": "Turns",
   "bb11236bc2ce055a": "Komprimieren",
-  "835d3e4f183384a1": ["Mehr anzeigen (", ["count"], " übrig)"],
   "af8cf253663d2106": "Systemprompt",
   "2d0d07d1fe8c85f3": "Ausgabe",
   "d7e6134bc4c54d27": "MCP-Anweisungen",
@@ -23315,5 +23303,27 @@
   "e2fe570c0c73733f": "Model, between steps",
   "8fd25ad924f04fd6": "Cache-Schreiben",
   "64f0f8d3cb00d129": "Befehle",
-  "d650cfbfe6f98104": "Sub-Agenten"
+  "d650cfbfe6f98104": "Sub-Agenten",
+  "7618c9dabf2a58ae": [["count"], " weitere Arten, ", ["time"]],
+  "b5f614ed7f2d1a48": [["count"], " Runden, einschließlich der darin laufenden Sub-Agenten"],
+  "1f0e4763b53dc0d6": [["own"], " hier"],
+  "9a15eada14cc8aa4": "Aktive Zeit",
+  "197b9350825945cc": [["count"], " Tool-Aufrufe"],
+  "d557ac7cd4c83774": "Kosten in diesem Thread enthalten",
+  "afb71063a3b87911": [["quiet"], " Leerlauf zusammengefasst"],
+  "3d9a5f0a58c2fd27": "Thread öffnen",
+  "21a392236b8f4581": "Dieser Thread",
+  "f0af37b151870f35": [["count"], " Schritte in ", ["kinds"], " Arten"],
+  "5b245cf7a6c88a3d": "eigener Thread",
+  "0a5c2d1a03876bbb": "Runden",
+  "83b8f556001de910": "Wer es verbraucht hat",
+  "ca9601464002b51d": "Sub-Agenten",
+  "6ac2eb0993df80eb": [
+    "Die aktive Zeit lässt Abschnitte von ",
+    ["minutes"],
+    "+ Minuten ohne Aktivität aus."
+  ],
+  "4c84cd74424b2bd1": [["count"], " delegiert"],
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " Leerlauf"],
+  "3c63587958996e37": "in diesem Thread"
 }

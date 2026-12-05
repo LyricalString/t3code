@@ -80,6 +80,10 @@ export interface TraceRow {
   readonly startedAtMs: number | null;
   readonly endedAtMs: number | null;
   readonly durationMs: number | null;
+  /** Duration without quiet stretches; only turns have any. */
+  readonly activeMs: number | null;
+  /** Sub-agent rows only: the sub-agent this row stands for. */
+  readonly subagentId: string | null;
   readonly tokens: number | null;
   readonly costUsd: number | null;
   /** Turn rows only: tokens and their price by billing kind. */
@@ -102,11 +106,37 @@ export interface TraceSegment extends TraceSpan {
   readonly failed: boolean;
 }
 
+/** A sub-agent with what it spent; a delegated one's cost and time come from its own thread. */
+export interface TraceAgent {
+  readonly id: string;
+  /** The row standing for it in the trace, if any. */
+  readonly rowId: string | null;
+  readonly label: string;
+  readonly task: string | null;
+  readonly model: string | null;
+  readonly status: string;
+  readonly live: boolean;
+  readonly thread: { readonly environmentId: string | null; readonly threadId: string } | null;
+  readonly activeMs: number | null;
+  readonly tokens: number | null;
+  readonly costUsd: number | null;
+  /** Delegated to its own thread: its cost is not part of this thread's turns. */
+  readonly delegated: boolean;
+  /** Its own work, grouped, biggest first. */
+  readonly sinks: readonly TraceSink[];
+  readonly stepCount: number;
+}
+
 export interface ThreadTrace {
   readonly rows: readonly TraceRow[];
   readonly turnCount: number;
-  /** Active time across turns: idle time between turns is left out. */
+  /** Time across turns: idle time between turns is left out. */
   readonly durationMs: number;
+  /** `durationMs` without stretches where a turn sat open with nothing recorded. */
+  readonly activeMs: number;
+  readonly stepCount: number;
+  readonly failedCount: number;
+  readonly agents: readonly TraceAgent[];
   readonly tokens: number | null;
   readonly costUsd: number | null;
   /** The cost a provider reported for the whole conversation, which no step can be blamed for. */
@@ -121,6 +151,10 @@ const EMPTY_TRACE: ThreadTrace = {
   rows: [],
   turnCount: 0,
   durationMs: 0,
+  activeMs: 0,
+  stepCount: 0,
+  failedCount: 0,
+  agents: [],
   tokens: null,
   costUsd: null,
   reportedCost: null,
@@ -170,6 +204,9 @@ export function isFailedStatus(status: string): boolean {
 }
 
 const STEP_TYPES = new Set<string>(Object.keys(ITEM_TYPE_LABELS));
+
+/** Steps that are calls out of the model, as opposed to its own reasoning and replies. */
+const TOOL_CATEGORIES = new Set<TraceCategory>(["command", "edit", "search", "tool", "subagent"]);
 
 function traceItemTypeLabel(type: string, resolve: MessageResolver = m): string {
   return type in ITEM_TYPE_LABELS
@@ -375,19 +412,27 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-/** A command's program and subcommands, without flags, paths, quoted arguments, or a leading `cd`. */
+/** A command's program and subcommands, without flags, paths, quoted arguments, a leading `cd`, or variable setup. */
 export function commandHead(command: string): string {
-  const segments = command.split(/\s*(?:&&|\|\||[|;])\s*/).filter(Boolean);
-  const segment = segments.find((part) => !/^cd(\s|$)/.test(part)) ?? segments[0] ?? command;
+  for (const segment of command.split(/\s*(?:&&|\|\||[|;])\s*/)) {
+    if (/^cd(\s|$)/.test(segment)) continue;
+    const head = segmentHead(segment);
+    if (head) return head;
+  }
+  return command;
+}
+
+function segmentHead(segment: string): string {
   const words: string[] = [];
   let previous = "";
   for (const word of segment.trim().split(/\s+/)) {
+    if (!word) continue;
     const flag = word.startsWith("-");
-    const value = /[/…'"`$*.=:]/.test(word);
+    const value = /[/…'"`$*.=:<>&]/.test(word);
     const flagValue =
       previous.startsWith("-") &&
       !previous.includes("=") &&
-      (/[/…]/.test(word) || /^\d+$/.test(word) || previous === "-C");
+      (/[/…$]/.test(word) || /^\d+$/.test(word) || previous === "-C");
     const skip = flag || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || flagValue;
     previous = word;
     if (skip) continue;
@@ -395,7 +440,7 @@ export function commandHead(command: string): string {
     words.push(word);
     if (words.length === 4) break;
   }
-  return words.join(" ") || command;
+  return words.join(" ");
 }
 
 interface ItemContent {
@@ -483,7 +528,7 @@ function itemContent(
   }
 }
 
-interface RowDraft extends Omit<TraceRow, "parentId" | "depth" | "durationMs"> {
+interface RowDraft extends Omit<TraceRow, "parentId" | "depth" | "durationMs" | "activeMs"> {
   readonly ordinal: number;
   readonly children: RowDraft[];
 }
@@ -494,7 +539,9 @@ function toRow(draft: RowDraft, parentId: string | null, depth: number): TraceRo
     draft.startedAtMs !== null && draft.endedAtMs !== null
       ? Math.max(0, draft.endedAtMs - draft.startedAtMs)
       : null;
-  return { ...row, parentId, depth, durationMs };
+  const quiet = draft.timeParts?.find((part) => part.category === "idle")?.ms ?? 0;
+  const activeMs = durationMs === null ? null : Math.max(0, durationMs - quiet);
+  return { ...row, parentId, depth, durationMs, activeMs };
 }
 
 function flatten(drafts: readonly RowDraft[], parentId: string | null, depth: number): TraceRow[] {
@@ -543,8 +590,14 @@ export function deriveThreadTrace(
   resolve: MessageResolver = m,
   prices: TracePrices | null = null,
   workspaceRoot?: string,
+  /** Delegated sub-agents' own traces, by their thread id. */
+  children: ReadonlyMap<string, ThreadTrace> | null = null,
 ): ThreadTrace {
   if (projection.runs.length === 0) return EMPTY_TRACE;
+  const childTrace = (agent: OrchestrationV2Subagent | undefined) => {
+    const threadId = agent?.childThreadId ?? agent?.remoteChild?.threadId;
+    return threadId == null ? undefined : children?.get(threadId);
+  };
   const subagentsById = new Map(projection.subagents.map((agent) => [agent.id, agent]));
   const runs = [...projection.runs].sort((left, right) => left.ordinal - right.ordinal);
   const drafts: RowDraft[] = [];
@@ -602,6 +655,7 @@ export function deriveThreadTrace(
       const liveRow = isLiveStatus(item.status) || isLiveStatus(subagent?.status ?? "");
       if (liveRow) live = true;
       const label = content.label ?? typeLabel;
+      const child = childTrace(subagent);
       const draft: RowDraft = {
         id: `item:${item.id}`,
         kind: item.type === "subagent" ? "subagent" : "step",
@@ -618,8 +672,9 @@ export function deriveThreadTrace(
         live: liveRow,
         startedAtMs: start,
         endedAtMs: end,
-        tokens: subagent?.workflow?.totalTokens ?? null,
-        costUsd: null,
+        subagentId: item.type === "subagent" ? item.subagentId : null,
+        tokens: child?.tokens ?? subagent?.workflow?.totalTokens ?? null,
+        costUsd: child?.costUsd ?? null,
         usage: null,
         costParts: null,
         timeParts: null,
@@ -642,6 +697,7 @@ export function deriveThreadTrace(
     );
     for (const agent of projection.subagents) {
       if (agent.runId !== run.id || seenSubagents.has(agent.id)) continue;
+      const child = childTrace(agent);
       childRows.push({
         id: `subagent:${agent.id}`,
         kind: "subagent",
@@ -657,9 +713,10 @@ export function deriveThreadTrace(
         status: agent.status,
         live: isLiveStatus(agent.status),
         startedAtMs: epoch(agent.startedAt),
-        endedAtMs: epoch(agent.completedAt),
-        tokens: agent.workflow?.totalTokens ?? null,
-        costUsd: null,
+        endedAtMs: epoch(agent.completedAt) ?? (isLiveStatus(agent.status) ? nowMs : null),
+        subagentId: agent.id,
+        tokens: child?.tokens ?? agent.workflow?.totalTokens ?? null,
+        costUsd: child?.costUsd ?? null,
         usage: null,
         costParts: null,
         timeParts: null,
@@ -687,6 +744,7 @@ export function deriveThreadTrace(
       live: runLive,
       startedAtMs,
       endedAtMs,
+      subagentId: null,
       tokens: usage === null ? null : sumParts(usage),
       costUsd: cost === null ? null : sumParts(cost),
       usage,
@@ -701,10 +759,16 @@ export function deriveThreadTrace(
   }
 
   const rows = flatten(drafts, null, 0);
+  const steps = rows.filter((row) => row.depth === 1);
+  const turnRows = rows.filter((row) => row.kind === "turn");
   return {
     rows,
     turnCount: runs.length,
     durationMs,
+    activeMs: turnRows.reduce((sum, turn) => sum + (turn.activeMs ?? 0), 0),
+    stepCount: steps.filter((step) => TOOL_CATEGORIES.has(step.category)).length,
+    failedCount: steps.filter((step) => isFailedStatus(step.status)).length,
+    agents: traceAgents(projection.subagents, rows, children, nowMs, resolve),
     tokens: totalUsage === null ? null : sumParts(totalUsage),
     costUsd: totalCost === null ? null : sumParts(totalCost),
     reportedCost: reportedCost(projection),
@@ -715,47 +779,26 @@ export function deriveThreadTrace(
   };
 }
 
-/** A step's place in its turn's own time window; null when either has no measured time. */
-export function stepSpan(step: TraceRow, turn: TraceRow): TraceSpan | null {
-  const from = turn.startedAtMs;
-  const to = turn.endedAtMs;
-  if (from === null || to === null || to <= from || step.startedAtMs === null) return null;
-  const length = to - from;
-  const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
-  const start = clamp((step.startedAtMs - from) / length);
-  const end = clamp(((step.endedAtMs ?? step.startedAtMs) - from) / length);
-  return { start, size: Math.max(0, end - start) };
-}
-
-/** A turn's top-level steps as colored segments, neighbors of one kind merged so long turns stay cheap to draw. */
-export function turnActivity(turn: TraceRow, steps: readonly TraceRow[]): readonly TraceSegment[] {
-  const children = steps.filter((step) => step.depth === turn.depth + 1);
-  const segments: TraceSegment[] = children.flatMap((step) => {
-    const span = stepSpan(step, turn);
-    return span === null
-      ? []
-      : [{ ...span, category: step.category, failed: isFailedStatus(step.status) }];
-  });
-  const from = turn.startedAtMs;
-  const to = turn.endedAtMs;
-  if (from !== null && to !== null && to > from) {
-    const intervals = children.flatMap((step) =>
-      step.startedAtMs !== null && step.endedAtMs !== null
-        ? [[step.startedAtMs, step.endedAtMs] as const]
-        : [],
-    );
-    for (const [start, end] of uncoveredGaps(intervals, from, to)) {
-      if (end - start <= IDLE_GAP_MS) continue;
-      const length = to - from;
-      segments.push({
-        start: (start - from) / length,
-        size: (end - start) / length,
-        category: "idle",
-        failed: false,
-      });
-    }
-  }
-  segments.sort((left, right) => left.start - right.start);
+/** A turn's direct steps as colored segments on its folded clock, neighbors of one kind merged so long turns stay cheap to draw. */
+export function turnActivity(
+  steps: readonly TraceRow[],
+  axis: FoldedAxis,
+): readonly TraceSegment[] {
+  const segments = steps
+    .flatMap((step) => {
+      if (step.startedAtMs === null) return [];
+      const start = axis.place(step.startedAtMs);
+      const end = axis.place(step.endedAtMs ?? step.startedAtMs);
+      return [
+        {
+          start,
+          size: Math.max(0, end - start),
+          category: step.category,
+          failed: isFailedStatus(step.status),
+        },
+      ];
+    })
+    .sort((left, right) => left.start - right.start);
   const merged: TraceSegment[] = [];
   for (const segment of segments) {
     const last = merged[merged.length - 1];
@@ -789,10 +832,10 @@ export interface TraceSink {
 }
 
 /** Groups top-level steps by what they ran, biggest total time first; nested work is inside its parent's time. */
-export function traceSinks(rows: readonly TraceRow[]): TraceSink[] {
+export function traceSinks(rows: readonly TraceRow[], depth = 1): TraceSink[] {
   const sinks = new Map<string, { label: string; category: TraceCategory; steps: TraceRow[] }>();
   for (const row of rows) {
-    if (row.depth !== 1) continue;
+    if (row.depth !== depth) continue;
     const key = `${row.category}:${row.group}`;
     const sink = sinks.get(key);
     if (sink) sink.steps.push(row);
@@ -828,4 +871,125 @@ export function distinctLabels(labels: readonly string[]): readonly string[] {
   const cut = first.lastIndexOf(" ", shared);
   if (cut < SHARED_PREFIX_MIN) return labels;
   return labels.map((label) => `…${label.slice(cut)}`);
+}
+
+function traceAgents(
+  subagents: readonly OrchestrationV2Subagent[],
+  rows: readonly TraceRow[],
+  children: ReadonlyMap<string, ThreadTrace> | null,
+  nowMs: number,
+  resolve: MessageResolver,
+): TraceAgent[] {
+  const rowsBySubagent = new Map(
+    rows.flatMap((row) => (row.subagentId === null ? [] : [[row.subagentId, row] as const])),
+  );
+  return subagents.map((agent) => {
+    const row = rowsBySubagent.get(agent.id);
+    const threadId = agent.childThreadId ?? agent.remoteChild?.threadId ?? null;
+    const child = threadId === null ? undefined : children?.get(threadId);
+    const nested = row === undefined ? [] : rows.filter((step) => step.parentId === row.id);
+    const started = epoch(agent.startedAt);
+    const ended = epoch(agent.completedAt) ?? (isLiveStatus(agent.status) ? nowMs : null);
+    return {
+      id: agent.id,
+      rowId: row?.id ?? null,
+      label:
+        firstLine(agent.title, 80) ??
+        firstLine(agent.remoteChild?.title, 80) ??
+        resolve(ITEM_TYPE_LABELS.subagent),
+      task: firstLine(agent.prompt, 240),
+      model: agent.executedModel ?? agent.model ?? null,
+      status: agent.status,
+      live: isLiveStatus(agent.status),
+      thread:
+        threadId === null
+          ? null
+          : { environmentId: agent.remoteChild?.environmentId ?? null, threadId },
+      delegated: agent.origin === "app_owned",
+      activeMs:
+        child?.activeMs ??
+        agent.workflow?.durationMs ??
+        (started !== null && ended !== null ? Math.max(0, ended - started) : null),
+      tokens: child?.tokens ?? agent.workflow?.totalTokens ?? null,
+      costUsd: child?.costUsd ?? null,
+      sinks: child ? traceSinks(child.rows) : traceSinks(nested, (row?.depth ?? 0) + 1),
+      stepCount:
+        child?.stepCount ?? nested.filter((step) => TOOL_CATEGORIES.has(step.category)).length,
+    };
+  });
+}
+
+/** A turn's clock with long quiet stretches cut out, so its work fills the width. */
+export interface FoldedAxis {
+  readonly totalMs: number;
+  /** Where quiet stretches were cut, as 0-1 positions on the folded axis, with the time cut. */
+  readonly breaks: readonly { readonly at: number; readonly ms: number }[];
+  readonly place: (epochMs: number) => number;
+}
+
+export function foldedAxis(turn: TraceRow, steps: readonly TraceRow[]): FoldedAxis | null {
+  const from = turn.startedAtMs;
+  const to = turn.endedAtMs;
+  if (from === null || to === null || to <= from) return null;
+  const intervals = steps.flatMap((step) =>
+    step.startedAtMs !== null && step.endedAtMs !== null
+      ? [[step.startedAtMs, step.endedAtMs] as const]
+      : [],
+  );
+  const cuts = uncoveredGaps(intervals, from, to).filter(
+    ([start, end]) => end - start > IDLE_GAP_MS,
+  );
+  const cutMs = cuts.reduce((sum, [start, end]) => sum + (end - start), 0);
+  const totalMs = Math.max(1, to - from - cutMs);
+  const foldedMs = (epochMs: number) => {
+    const at = Math.min(Math.max(epochMs, from), to);
+    let removed = 0;
+    for (const [start, end] of cuts) {
+      if (at >= end) removed += end - start;
+      else if (at > start) removed += at - start;
+    }
+    return at - from - removed;
+  };
+  return {
+    totalMs,
+    breaks: cuts.map(([start, end]) => ({ at: foldedMs(start) / totalMs, ms: end - start })),
+    place: (epochMs) => foldedMs(epochMs) / totalMs,
+  };
+}
+
+/** One kind of work in a turn on a single line, each run a mark on it. */
+export interface TraceLane {
+  readonly sink: TraceSink;
+  readonly marks: readonly (TraceSpan & { readonly failed: boolean; readonly rowId: string })[];
+}
+
+/** A turn's direct steps as lanes in order of first start; past `limit`, the smallest are summed into `rest`. */
+export function turnLanes(
+  steps: readonly TraceRow[],
+  axis: FoldedAxis,
+  limit: number,
+): { readonly lanes: readonly TraceLane[]; readonly rest: readonly TraceSink[] } {
+  const sinks = steps.length === 0 ? [] : traceSinks(steps, steps[0]?.depth ?? 1);
+  const kept = sinks.slice(0, limit);
+  const firstStart = (sink: TraceSink) =>
+    Math.min(...sink.steps.map((step) => step.startedAtMs ?? Number.POSITIVE_INFINITY));
+  const lanes = kept
+    .toSorted((left, right) => firstStart(left) - firstStart(right))
+    .map((sink) => ({
+      sink,
+      marks: sink.steps.flatMap((step) => {
+        if (step.startedAtMs === null) return [];
+        const start = axis.place(step.startedAtMs);
+        const end = axis.place(step.endedAtMs ?? step.startedAtMs);
+        return [
+          {
+            start,
+            size: Math.max(0, end - start),
+            failed: isFailedStatus(step.status),
+            rowId: step.id,
+          },
+        ];
+      }),
+    }));
+  return { lanes, rest: sinks.slice(limit) };
 }

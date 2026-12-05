@@ -23280,16 +23280,6 @@
   "c777dcec7fc957e8": [["tokens"], " tokens"],
   "7e291416ac265f35": "Commande",
   "6309f6cd9db32cce": "Interrompu",
-  "cafa73502ce09dbd": [
-    [
-      "count",
-      "plural",
-      {
-        "one": [["count"], " tour"],
-        "other": [["count"], " tours"]
-      }
-    ]
-  ],
   "c45458479459e3f9": "Discussion",
   "d3a95861adda38a4": "Échec",
   "2428e06e5105b06e": "Mesure de la trace",
@@ -23330,7 +23320,6 @@
   "8bd9140ec4475504": "Autre",
   "18e657c40b9411fd": "Raisonnement",
   "d7e6134bc4c54d27": "Instructions MCP",
-  "835d3e4f183384a1": ["Afficher plus (", ["count"], " restants)"],
   "74dadde9f8390c68": "Turns",
   "d42e76ad46673854": "Aucune étape enregistrée pour ce tour.",
   "8fd25ad924f04fd6": "Écriture du cache",
@@ -23342,7 +23331,6 @@
   "5c6c9c1200507768": ["Show all (", ["count"], ")"],
   "9f14d376c476855e": "Outils",
   "7b1be7423c10f2eb": "Fichiers mémoire",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "33ca2955ef490a23": "Espace libre",
   "947fd7e82c496aac": "Ce fournisseur n’indique pas le coût de chaque tour. Définissez un prix pour ce modèle sur la page Utilisation pour le voir ici.",
   "e22d4d301b637e7a": "Réserve de compactage automatique",
@@ -23356,5 +23344,30 @@
   "756d835d9b447145": "Agents personnalisés",
   "d6b034f81fcd9228": "Réponse",
   "efe68a5abe55a3c9": "Outils MCP",
-  "af8cf253663d2106": "Prompt système"
+  "af8cf253663d2106": "Prompt système",
+  "afb71063a3b87911": [["quiet"], " de temps mort replié"],
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " de temps mort"],
+  "0a5c2d1a03876bbb": "Tours",
+  "197b9350825945cc": [["count"], " appels d’outils"],
+  "1f0e4763b53dc0d6": [["own"], " ici"],
+  "9a15eada14cc8aa4": "Temps actif",
+  "7618c9dabf2a58ae": [["count"], " types de plus, ", ["time"]],
+  "83b8f556001de910": "Qui l’a consommé",
+  "5b245cf7a6c88a3d": "son propre fil",
+  "3c63587958996e37": "dans ce fil",
+  "3d9a5f0a58c2fd27": "Ouvrir son fil",
+  "21a392236b8f4581": "Ce fil",
+  "d557ac7cd4c83774": "coût compté dans ce fil",
+  "b5f614ed7f2d1a48": [
+    ["count"],
+    " tours, y compris les sous-agents qui s’exécutent à l’intérieur"
+  ],
+  "f0af37b151870f35": [["count"], " étapes en ", ["kinds"], " types"],
+  "ca9601464002b51d": "Sous-agents",
+  "4c84cd74424b2bd1": [["count"], " délégués"],
+  "6ac2eb0993df80eb": [
+    "Le temps actif exclut les périodes de ",
+    ["minutes"],
+    "+ minutes sans aucune activité."
+  ]
 }

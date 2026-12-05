@@ -24863,16 +24863,6 @@
   "d3a95861adda38a4": "Niepowodzenie",
   "5bd841a1eaed347e": "Zmiana pliku",
   "8e1028feb84e9b51": "Brak podglądu tego kroku.",
-  "cafa73502ce09dbd": [
-    "count",
-    "plural",
-    {
-      "one": [["count"], " tura"],
-      "few": [["count"], " tury"],
-      "many": [["count"], " tur"],
-      "other": [["count"], " tur"]
-    }
-  ],
   "355ae3c13dbc137e": "Widok wątku",
   "4d3a2a4c47c4b8f7": "Wejście użytkownika",
   "307ad985810f1e72": "W kolejce",
@@ -24905,7 +24895,6 @@
   "fc8d93f8918fdff7": "Ten dostawca nie zgłasza zużycia tokenów w swoich turach.",
   "2428e06e5105b06e": "Miara śladu",
   "d4d1dccfcf1729bb": "Narzędzia systemowe",
-  "f10e6e6c0dc26ed1": ["Quiet, no activity recorded for ", ["minutes"], "+ minutes"],
   "d7e6134bc4c54d27": "Instrukcje MCP",
   "d8515cdc5f28e013": "Where the time went",
   "5c6c9c1200507768": ["Show all (", ["count"], ")"],
@@ -24914,7 +24903,6 @@
   "af8cf253663d2106": "Prompt systemowy",
   "d42e76ad46673854": "Brak zapisanych kroków w tej turze.",
   "bb11236bc2ce055a": "Kompaktuj",
-  "835d3e4f183384a1": ["Pokaż więcej (pozostało: ", ["count"], ")"],
   "ea72add90d39058f": ["Slowest ", ["shown"], " of ", ["count"]],
   "89f0023c59f343a1": "Quiet",
   "947fd7e82c496aac": "Ten dostawca nie podaje kosztu każdej tury. Ustaw cenę tego modelu na stronie Użycie, aby zobaczyć go tutaj.",
@@ -24938,5 +24926,27 @@
   "d341344f55269bab": "Model",
   "88cb86e66e2a0d5e": "Wyszukiwanie",
   "3e744a52a82d9f09": "Wejście",
-  "756d835d9b447145": "Własne agenty"
+  "756d835d9b447145": "Własne agenty",
+  "0a5c2d1a03876bbb": "Tury",
+  "5b245cf7a6c88a3d": "własny wątek",
+  "1f0e4763b53dc0d6": [["own"], " tutaj"],
+  "3d9a5f0a58c2fd27": "Otwórz jego wątek",
+  "83b8f556001de910": "Kto to zużył",
+  "ca9601464002b51d": "Podagenci",
+  "9a15eada14cc8aa4": "Czas aktywny",
+  "7618c9dabf2a58ae": [["count"], " więcej rodzajów, ", ["time"]],
+  "4c84cd74424b2bd1": [["count"], " delegowanych"],
+  "6ac2eb0993df80eb": [
+    "Czas aktywny pomija odcinki trwające ",
+    ["minutes"],
+    "+ minut bez żadnej aktywności."
+  ],
+  "3c63587958996e37": "w tym wątku",
+  "0e507e7f95ddc7b4": ["+", ["quiet"], " bezczynności"],
+  "b5f614ed7f2d1a48": [["count"], " tur, w tym podagentów działających w jego obrębie"],
+  "197b9350825945cc": [["count"], " wywołań narzędzi"],
+  "21a392236b8f4581": "Ten wątek",
+  "d557ac7cd4c83774": "koszt liczony w tym wątku",
+  "afb71063a3b87911": [["quiet"], " bezczynności zwinięto"],
+  "f0af37b151870f35": [["count"], " kroków w ", ["kinds"], " rodzajach"]
 }
