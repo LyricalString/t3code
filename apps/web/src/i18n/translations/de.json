@@ -23325,5 +23325,7 @@
   "4c84cd74424b2bd1": [["count"], " delegiert"],
   "0e507e7f95ddc7b4": ["+", ["quiet"], " Leerlauf"],
   "3c63587958996e37": "in diesem Thread",
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
+  "f000ac5c4163b5ff": "Load all turns"
 }

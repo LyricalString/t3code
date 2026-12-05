@@ -22234,5 +22234,7 @@
   "b5f614ed7f2d1a48": [["count"], " ターン（内部で実行されるサブエージェントを含む）"],
   "7618c9dabf2a58ae": [["count"], " 種類をさらに表示、", ["time"]],
   "f0af37b151870f35": [["count"], " ステップ（", ["kinds"], " 種類）"],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
+  "f000ac5c4163b5ff": "Load all turns",
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out."
 }

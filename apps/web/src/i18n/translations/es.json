@@ -23260,5 +23260,7 @@
   "d557ac7cd4c83774": "coste contabilizado en este hilo",
   "5b245cf7a6c88a3d": "hilo propio",
   "197b9350825945cc": [["count"], " llamadas a herramientas"],
-  "d577646b89cff577": "Un modelo de este hilo no tiene precio conocido. Pon uno en la página de Uso para ver aquí el coste."
+  "d577646b89cff577": "Un modelo de este hilo no tiene precio conocido. Pon uno en la página de Uso para ver aquí el coste.",
+  "a1c54a25b3495e6e": "Los turnos anteriores aún no están cargados, así que estos totales no los incluyen.",
+  "f000ac5c4163b5ff": "Cargar todos los turnos"
 }

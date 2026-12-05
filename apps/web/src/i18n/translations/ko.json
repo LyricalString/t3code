@@ -22072,5 +22072,7 @@
   "3d9a5f0a58c2fd27": "해당 스레드 열기",
   "b5f614ed7f2d1a48": [["count"], "개 턴 (내부에서 실행되는 서브 에이전트 포함)"],
   "83b8f556001de910": "누가 사용했나",
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
+  "f000ac5c4163b5ff": "Load all turns",
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out."
 }

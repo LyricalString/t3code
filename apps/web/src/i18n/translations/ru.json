@@ -24826,5 +24826,7 @@
   "ca9601464002b51d": "Субагенты",
   "5b245cf7a6c88a3d": "свой тред",
   "afb71063a3b87911": [["quiet"], " простоя свёрнуто"],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here."
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
+  "f000ac5c4163b5ff": "Load all turns"
 }
