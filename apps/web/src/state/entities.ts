@@ -195,6 +195,27 @@ export function useQuietThreadProjection(
   );
 }
 
+const threadStructuresFamily = Atom.family((keys: string) =>
+  Atom.make((get) =>
+    keys === ""
+      ? []
+      : keys.split("\n").map((key) => {
+          const ref = parseThreadKey(key);
+          return {
+            threadId: ref.threadId,
+            projection: get(environmentThreadDetails.quietThreadAtom(ref))?.projection ?? null,
+          };
+        }),
+  ).pipe(Atom.setIdleTTL(0), Atom.withLabel(`web-thread-structures:${keys}`)),
+);
+
+/** Several threads' structures at once, such as a thread's delegated children; subscribes to each while read. */
+export function useThreadStructures(
+  refs: ReadonlyArray<ScopedThreadRef>,
+): ReadonlyArray<{ readonly threadId: ThreadId; readonly projection: ThreadStructure | null }> {
+  return useAtomValue(threadStructuresFamily(refs.map(threadKey).sort().join("\n")));
+}
+
 /** The detail's live visit mark, which the thread structure leaves out. */
 export function useThreadLastVisitedAt(ref: ScopedThreadRef | null): DateTime.Utc | null {
   return useAtomValue(
