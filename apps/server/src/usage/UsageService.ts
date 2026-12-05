@@ -9,6 +9,7 @@ import {
   providerInstanceConfigEnabledFlag,
   resolveProviderInstanceEnabled,
   type ServerSettings as ServerSettingsValue,
+  type UsageModelPriceOverride,
 } from "@t3tools/contracts/settings";
 import {
   type UsageAccessRequest,
@@ -67,6 +68,7 @@ import {
 import {
   createOverrideRateTable,
   isUnlistedModel,
+  lookupRate,
   parseRateTable,
   type RateTable,
   sameRateTable,
@@ -348,6 +350,9 @@ export class UsageService extends Context.Service<
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
     readonly readRates: Effect.Effect<RateTable | null>;
+    readonly modelPrices: (
+      models: ReadonlyArray<string>,
+    ) => Effect.Effect<Record<string, UsageModelPriceOverride>>;
   }
 >()("t3/usage/UsageService") {}
 
@@ -769,6 +774,39 @@ export const make = Effect.gen(function* () {
     Effect.map(() => (rates.size > 0 ? rates : null)),
     Effect.withSpan("UsageService.readRates"),
   );
+
+  const modelPrices = Effect.fn("UsageService.modelPrices")(function* (
+    models: ReadonlyArray<string>,
+  ) {
+    // Unreadable settings still leave the published rates to answer with.
+    const settings = yield* settingsService.getSettings.pipe(
+      Effect.catchCause(() => Effect.succeed(null)),
+    );
+    yield* ensureRates(false);
+    const aliases = resolveModelAliases(settings?.usageModelAliases ?? {});
+    const overrides = settings?.usagePriceOverrides ?? {};
+    const priced = models.map((model) => aliases.get(model) ?? model);
+    yield* refreshForUnlistedModels(
+      new Set(priced.filter((model) => !Object.hasOwn(overrides, model))),
+    );
+    const prices: Record<string, UsageModelPriceOverride> = {};
+    for (const [index, model] of models.entries()) {
+      const rateModel = priced[index]!;
+      if (Object.hasOwn(overrides, rateModel)) {
+        prices[model] = overrides[rateModel]!;
+        continue;
+      }
+      const rate = lookupRate(rates, rateModel);
+      if (rate === null) continue;
+      prices[model] = {
+        inputCostPerMillionTokens: rate.inputCostPerToken * 1_000_000,
+        outputCostPerMillionTokens: rate.outputCostPerToken * 1_000_000,
+        cacheReadCostPerMillionTokens: rate.cacheReadCostPerToken * 1_000_000,
+        cacheWriteCostPerMillionTokens: rate.cacheCreationCostPerToken * 1_000_000,
+      };
+    }
+    return prices;
+  });
 
   const readSettings = settingsService.getSettings.pipe(
     Effect.catchCause(
@@ -2741,7 +2779,7 @@ export const make = Effect.gen(function* () {
     return summary;
   });
 
-  return { readSummary, refreshRates, readRates, awaitPersisted } as const;
+  return { readSummary, refreshRates, readRates, modelPrices, awaitPersisted } as const;
 });
 
 const encodeRevisionPayload = Schema.encodeSync(Schema.fromJsonString(Schema.Unknown));

@@ -264,6 +264,7 @@
     "./word-diff-coverage": "./src/wordDiffCoverage.ts",
     "./mcp-apps": "./src/mcpApps/host.ts",
     "./state/context-usage": "./src/state/contextUsage.ts",
+    "./state/model-prices": "./src/state/modelPrices.ts",
     "./state/mcp-apps": "./src/state/mcpApps.ts",
     "./source-control-clients": "./src/sourceControlClients.ts",
     "./pull-request-stack": "./src/pullRequestStack.ts",

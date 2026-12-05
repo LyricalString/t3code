@@ -464,6 +464,7 @@ import {
   ListTextGeneratorModelsInput,
   ListTextGeneratorModelsResult,
   TextGeneratorError,
+  UsageModelPriceOverride,
 } from "./settings.ts";
 import {
   WorkflowAnswerInput,
@@ -714,6 +715,7 @@ export const WS_METHODS = {
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
   serverGetWrappedHistory: "server.getWrappedHistory",
+  serverGetModelPrices: "server.getModelPrices",
 
   workflowsSubscribe: "workflows.subscribe",
   workflowsCounts: "workflows.counts",
@@ -1384,6 +1386,13 @@ const WsServerGetWrappedHistoryRpc = Rpc.make(WS_METHODS.serverGetWrappedHistory
   payload: Schema.Struct({}),
   success: WrappedHistory,
   error: Schema.Union([EnvironmentAuthorizationError, WrappedReadError]),
+});
+
+/** Per-million base rates (standard speed, no context tiers) the Usage page uses; unpriced models are omitted. */
+const WsServerGetModelPricesRpc = Rpc.make(WS_METHODS.serverGetModelPrices, {
+  payload: Schema.Struct({ models: Schema.Array(TrimmedNonEmptyString) }),
+  success: Schema.Record(Schema.String, UsageModelPriceOverride),
+  error: EnvironmentAuthorizationError,
 });
 
 const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
@@ -2905,6 +2914,7 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetUsageSummaryRpc,
   WsServerRefreshUsageRatesRpc,
   WsServerGetWrappedHistoryRpc,
+  WsServerGetModelPricesRpc,
   WsServerSignalProcessRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,

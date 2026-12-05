@@ -18,6 +18,8 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { useThreadStructures, useThreadVisibleTurnItems } from "../../state/entities";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
+import { modelPricesQuery } from "../../state/modelPrices";
+import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
@@ -30,6 +32,7 @@ import {
   traceProjectionIsLive,
   traceSinks,
   majorSinks,
+  traceModels,
   turnLanes,
   type FoldedAxis,
   type TraceCategory,
@@ -245,8 +248,18 @@ export function ThreadTracePanel({
     serverSnapshot,
   );
   const nowMs = toServerClock(environmentId, tick);
-  const prices =
+  const overrides =
     useAtomValue(serverEnvironment.settingsValueAtom(environmentId))?.usagePriceOverrides ?? null;
+  const models = traceModels(
+    [projection, ...childStructures.map((child) => child.projection)].filter(
+      (each) => each !== null,
+    ),
+  );
+  // Servers without this query leave only the user's own prices.
+  const published = useEnvironmentQuery(
+    models.length === 0 ? null : modelPricesQuery({ environmentId, input: { models } }),
+  ).data;
+  const prices = published === null && overrides === null ? null : { ...published, ...overrides };
   const children = new Map(
     childStructures.flatMap((child) =>
       child.projection === null || child.projection.runs.length === 0
@@ -344,7 +357,7 @@ export function ThreadTracePanel({
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-background ps-(--chat-lane-inset-start) pe-(--chat-lane-inset-end)">
       <div className="scrollbar-gutter-both min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto w-full max-w-[46rem] px-3 py-3">
+        <div className="mx-auto w-full max-w-6xl px-3 py-3">
           <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-6">
             <Stat label={gt`Active time`} value={formatDuration(trace.activeMs, resolve)}>
               {quietMs > IDLE_GAP_MS
@@ -588,8 +601,7 @@ function MeasureNote({
         <T>This provider doesn't report token usage for its turns.</T>
       ) : (
         <T>
-          This provider doesn't report what each turn cost. Set a price for this model on the Usage
-          page to see it here.
+          A model in this thread has no known price. Set one on the Usage page to see cost here.
         </T>
       )}
     </p>
