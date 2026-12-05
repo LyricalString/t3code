@@ -21,6 +21,34 @@ export type TraceMeasure = "time" | "tokens" | "cost";
 
 export type TraceRowKind = "turn" | "step" | "subagent";
 
+/** What a step spent its time on, for coloring; `model` is turn time no step covers. */
+export type TraceCategory =
+  | "model"
+  | "reasoning"
+  | "response"
+  | "command"
+  | "edit"
+  | "search"
+  | "tool"
+  | "subagent"
+  | "waiting"
+  | "idle"
+  | "other";
+
+/** A turn's tokens (or their price) split the way providers bill them. */
+export interface TraceUsageParts {
+  readonly cacheRead: number;
+  readonly freshInput: number;
+  readonly cacheWrite: number;
+  readonly output: number;
+}
+
+export interface TraceTimePart {
+  readonly category: TraceCategory;
+  readonly ms: number;
+  readonly count: number;
+}
+
 type Projection = Pick<
   ThreadStructure,
   | "runs"
@@ -38,12 +66,15 @@ export interface TraceRow {
   /** 0 for a turn, 1 for its steps, and deeper for work a step owns. */
   readonly depth: number;
   readonly kind: TraceRowKind;
+  readonly category: TraceCategory;
   /** The turn row every step of this row belongs to; the turn's own id on a turn row. */
   readonly turnId: string;
   /** The visible item this row came from, for reading its live text. */
   readonly textItemId: string | null;
   readonly label: string;
   readonly typeLabel: string;
+  /** What repeats of this step share, such as a command's program, for summing where time went. */
+  readonly group: string;
   readonly status: string;
   readonly live: boolean;
   readonly startedAtMs: number | null;
@@ -51,19 +82,24 @@ export interface TraceRow {
   readonly durationMs: number | null;
   readonly tokens: number | null;
   readonly costUsd: number | null;
+  /** Turn rows only: tokens and their price by billing kind. */
+  readonly usage: TraceUsageParts | null;
+  readonly costParts: TraceUsageParts | null;
+  /** Turn rows only: where the turn's time went. */
+  readonly timeParts: readonly TraceTimePart[] | null;
   readonly input: string | null;
   readonly output: string | null;
 }
 
-/** A bar on the measure axis, in fractions of the whole. */
-export interface TraceBar {
+/** A span of a turn's own time window, in fractions of it. */
+export interface TraceSpan {
   readonly start: number;
   readonly size: number;
 }
 
-export interface TraceMarks {
-  readonly slowestRowId: string | null;
-  readonly costliestRowId: string | null;
+export interface TraceSegment extends TraceSpan {
+  readonly category: TraceCategory;
+  readonly failed: boolean;
 }
 
 export interface ThreadTrace {
@@ -75,7 +111,9 @@ export interface ThreadTrace {
   readonly costUsd: number | null;
   /** The cost a provider reported for the whole conversation, which no step can be blamed for. */
   readonly reportedCost: { readonly amount: number; readonly currency: string } | null;
-  readonly marks: TraceMarks;
+  readonly usage: TraceUsageParts | null;
+  readonly costParts: TraceUsageParts | null;
+  readonly timeParts: readonly TraceTimePart[];
   readonly live: boolean;
 }
 
@@ -86,7 +124,9 @@ const EMPTY_TRACE: ThreadTrace = {
   tokens: null,
   costUsd: null,
   reportedCost: null,
-  marks: { slowestRowId: null, costliestRowId: null },
+  usage: null,
+  costParts: null,
+  timeParts: [],
   live: false,
 };
 
@@ -107,6 +147,27 @@ const ITEM_TYPE_LABELS = {
 } as const;
 
 type ItemLabelType = keyof typeof ITEM_TYPE_LABELS;
+
+const ITEM_CATEGORIES: Readonly<Record<string, TraceCategory>> = {
+  assistant_message: "response",
+  reasoning: "reasoning",
+  command_execution: "command",
+  file_change: "edit",
+  file_search: "search",
+  web_search: "search",
+  dynamic_tool: "tool",
+  subagent: "subagent",
+  approval_request: "waiting",
+  user_input_request: "waiting",
+};
+
+function itemCategory(type: string): TraceCategory {
+  return ITEM_CATEGORIES[type] ?? "other";
+}
+
+export function isFailedStatus(status: string): boolean {
+  return status === "failed" || status === "interrupted" || status === "cancelled";
+}
 
 const STEP_TYPES = new Set<string>(Object.keys(ITEM_TYPE_LABELS));
 
@@ -150,75 +211,195 @@ function jsonText(value: unknown): string | null {
   }
 }
 
-/** Sums the provider's per-turn usage; `usedTokens` is context pressure, not a turn's cost. */
-function runTokens(
-  run: OrchestrationV2Run,
-  attempts: readonly OrchestrationV2RunAttempt[],
-  providerTurns: readonly OrchestrationV2ProviderTurn[],
-): number | null {
-  const attemptIds = new Set(
-    attempts.filter((attempt) => attempt.runId === run.id).map((attempt) => attempt.id),
-  );
-  if (attemptIds.size === 0) return null;
-  let total = 0;
-  let known = false;
-  for (const turn of providerTurns) {
-    if (turn.runAttemptId === null || !attemptIds.has(turn.runAttemptId)) continue;
-    const usage = turnTokenUsageTotal(turn.turnTokenUsage);
-    if (usage === null) continue;
-    known = true;
-    total += usage;
-  }
-  return known ? total : null;
+const ZERO_PARTS: TraceUsageParts = { cacheRead: 0, freshInput: 0, cacheWrite: 0, output: 0 };
+
+function addParts(left: TraceUsageParts, right: TraceUsageParts): TraceUsageParts {
+  return {
+    cacheRead: left.cacheRead + right.cacheRead,
+    freshInput: left.freshInput + right.freshInput,
+    cacheWrite: left.cacheWrite + right.cacheWrite,
+    output: left.output + right.output,
+  };
 }
 
-/** Prices a run from the user's own per-model prices; null when any usage has no price. */
-function runCostUsd(
+function sumParts(parts: TraceUsageParts): number {
+  return parts.cacheRead + parts.freshInput + parts.cacheWrite + parts.output;
+}
+
+/** Input counts include cache reads and writes. */
+function usageParts(usage: TurnTokenUsage | undefined): TraceUsageParts | null {
+  if (usage === undefined || usage.usageStatus === "unavailable") return null;
+  if (usage.inputTokens === undefined && usage.outputTokens === undefined) return null;
+  const cacheRead = usage.cachedInputTokens ?? 0;
+  const cacheWrite = usage.cacheCreationTokens ?? 0;
+  return {
+    cacheRead,
+    cacheWrite,
+    freshInput: Math.max(0, (usage.inputTokens ?? 0) - cacheRead - cacheWrite),
+    output: usage.outputTokens ?? 0,
+  };
+}
+
+/** Omitted cache rates use the input rate. */
+function priceParts(parts: TraceUsageParts, price: UsageModelPriceOverride): TraceUsageParts {
+  const perToken = (rate: number) => rate / 1_000_000;
+  return {
+    cacheRead:
+      parts.cacheRead *
+      perToken(price.cacheReadCostPerMillionTokens ?? price.inputCostPerMillionTokens),
+    freshInput: parts.freshInput * perToken(price.inputCostPerMillionTokens),
+    cacheWrite:
+      parts.cacheWrite *
+      perToken(price.cacheWriteCostPerMillionTokens ?? price.inputCostPerMillionTokens),
+    output: parts.output * perToken(price.outputCostPerMillionTokens),
+  };
+}
+
+/**
+ * Sums the provider's per-turn usage through the run's attempts; `usedTokens` is context
+ * pressure, not a turn's cost. Cost is null when any usage has no price.
+ */
+function runUsage(
   run: OrchestrationV2Run,
   attempts: readonly OrchestrationV2RunAttempt[],
   providerTurns: readonly OrchestrationV2ProviderTurn[],
   prices: TracePrices | null,
-): number | null {
-  if (prices === null) return null;
+): { readonly usage: TraceUsageParts | null; readonly cost: TraceUsageParts | null } {
   const attemptIds = new Set(
     attempts.filter((attempt) => attempt.runId === run.id).map((attempt) => attempt.id),
   );
-  let total = 0;
-  let known = false;
+  let usage: TraceUsageParts | null = null;
+  let cost: TraceUsageParts | null = null;
+  let priced = prices !== null;
   for (const turn of providerTurns) {
     if (turn.runAttemptId === null || !attemptIds.has(turn.runAttemptId)) continue;
-    const usage = turn.turnTokenUsage;
-    if (turnTokenUsageTotal(usage) === null || usage === undefined) continue;
-    const model = usage.models?.[0] ?? run.modelSelection.model;
-    const price = prices[model];
-    if (price === undefined) return null;
-    known = true;
-    total += priceTurnUsd(usage, price);
+    const parts = usageParts(turn.turnTokenUsage);
+    if (parts === null) continue;
+    usage = addParts(usage ?? ZERO_PARTS, parts);
+    const model = turn.turnTokenUsage?.models?.[0] ?? run.modelSelection.model;
+    const price = prices?.[model];
+    if (price === undefined) priced = false;
+    else cost = addParts(cost ?? ZERO_PARTS, priceParts(parts, price));
   }
-  return known ? total : null;
+  return { usage, cost: priced ? cost : null };
 }
 
-/** Input counts include cache reads and writes; omitted cache rates use the input rate. */
-function priceTurnUsd(usage: TurnTokenUsage, price: UsageModelPriceOverride): number {
-  const cached = usage.cachedInputTokens ?? 0;
-  const written = usage.cacheCreationTokens ?? 0;
-  const fresh = Math.max(0, (usage.inputTokens ?? 0) - cached - written);
-  return (
-    (fresh * price.inputCostPerMillionTokens +
-      cached * (price.cacheReadCostPerMillionTokens ?? price.inputCostPerMillionTokens) +
-      written * (price.cacheWriteCostPerMillionTokens ?? price.inputCostPerMillionTokens) +
-      (usage.outputTokens ?? 0) * price.outputCostPerMillionTokens) /
-    1_000_000
-  );
+/** Longer than this with no step running is the turn sitting open, not the model generating. */
+export const IDLE_GAP_MS = 5 * 60_000;
+
+/** Stretches of [from, to] no interval covers. */
+function uncoveredGaps(
+  intervals: ReadonlyArray<readonly [number, number]>,
+  from: number,
+  to: number,
+): Array<readonly [number, number]> {
+  const gaps: Array<readonly [number, number]> = [];
+  let cursor = from;
+  for (const [start, end] of [...intervals].sort((left, right) => left[0] - right[0])) {
+    if (start > cursor) gaps.push([cursor, Math.min(start, to)]);
+    cursor = Math.max(cursor, end);
+    if (cursor >= to) break;
+  }
+  if (to > cursor) gaps.push([cursor, to]);
+  return gaps.filter(([start, end]) => end > start);
 }
 
-function turnTokenUsageTotal(usage: TurnTokenUsage | undefined): number | null {
-  if (usage === undefined || usage.usageStatus === "unavailable") return null;
-  if (usage.inputTokens === undefined && usage.outputTokens === undefined) return null;
-  return (usage.inputTokens ?? 0) + (usage.outputTokens ?? 0);
+/** Busy time per step category; uncovered time is the model generating, or idle when a gap runs long. */
+function turnTimeParts(
+  steps: readonly RowDraft[],
+  turnStart: number | null,
+  turnEnd: number | null,
+): TraceTimePart[] {
+  const byCategory = new Map<TraceCategory, { ms: number; count: number }>();
+  const intervals: Array<readonly [number, number]> = [];
+  for (const step of steps) {
+    const entry = byCategory.get(step.category) ?? { ms: 0, count: 0 };
+    entry.count += 1;
+    if (step.startedAtMs !== null && step.endedAtMs !== null && step.endedAtMs > step.startedAtMs) {
+      entry.ms += step.endedAtMs - step.startedAtMs;
+      intervals.push([step.startedAtMs, step.endedAtMs]);
+    }
+    byCategory.set(step.category, entry);
+  }
+  let model = 0;
+  let idle = 0;
+  if (turnStart !== null && turnEnd !== null) {
+    for (const [start, end] of uncoveredGaps(intervals, turnStart, turnEnd)) {
+      const gap = end - start;
+      if (gap > IDLE_GAP_MS) idle += gap;
+      else model += gap;
+    }
+  }
+  const parts: TraceTimePart[] = [
+    { category: "model", ms: model, count: 0 },
+    { category: "idle", ms: idle, count: 0 },
+  ];
+  for (const [category, entry] of byCategory) parts.push({ category, ...entry });
+  return parts;
+}
+
+function mergeTimeParts(all: ReadonlyArray<readonly TraceTimePart[]>): TraceTimePart[] {
+  const merged = new Map<TraceCategory, { ms: number; count: number }>();
+  for (const parts of all) {
+    for (const part of parts) {
+      const entry = merged.get(part.category) ?? { ms: 0, count: 0 };
+      entry.ms += part.ms;
+      entry.count += part.count;
+      merged.set(part.category, entry);
+    }
+  }
+  return [...merged]
+    .map(([category, entry]) => ({ category, ...entry }))
+    .filter((part) => part.ms > 0 || part.count > 0)
+    .sort((left, right) => right.ms - left.ms);
+}
+
+/** A one-line label: workspace paths made relative, other long absolute paths cut to their tail. */
+function compactLabel(text: string | null, workspaceRoot: string | undefined): string | null {
+  if (text === null) return null;
+  let label = text;
+  const root = workspaceRoot?.replace(/\/+$/, "");
+  if (root) {
+    label = label
+      .replace(new RegExp(`^cd ['"]?${escapeRegExp(root)}/?['"]? *&& *`), "")
+      .replaceAll(`${root}/`, "")
+      .replaceAll(root, ".");
+  }
+  return label.replace(/(?<![\w.~-])\/[^\s'"`:;,)]+/g, (path) => {
+    const segments = path.split("/").filter(Boolean);
+    return segments.length > 3 ? `…/${segments.slice(-2).join("/")}` : path;
+  });
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** A command's program and subcommands, without flags, paths, quoted arguments, or a leading `cd`. */
+export function commandHead(command: string): string {
+  const segments = command.split(/\s*(?:&&|\|\||[|;])\s*/).filter(Boolean);
+  const segment = segments.find((part) => !/^cd(\s|$)/.test(part)) ?? segments[0] ?? command;
+  const words: string[] = [];
+  let previous = "";
+  for (const word of segment.trim().split(/\s+/)) {
+    const flag = word.startsWith("-");
+    const value = /[/…'"`$*.=:]/.test(word);
+    const flagValue =
+      previous.startsWith("-") &&
+      !previous.includes("=") &&
+      (/[/…]/.test(word) || /^\d+$/.test(word) || previous === "-C");
+    const skip = flag || /^[A-Za-z_][A-Za-z0-9_]*=/.test(word) || flagValue;
+    previous = word;
+    if (skip) continue;
+    if (words.length > 0 && value) break;
+    words.push(word);
+    if (words.length === 4) break;
+  }
+  return words.join(" ") || command;
 }
 
 interface ItemContent {
+  readonly group?: string | null;
   readonly label: string | null;
   readonly input: string | null;
   readonly output: string | null;
@@ -234,7 +415,7 @@ function itemContent(
   switch (item.type) {
     case "command_execution":
       return {
-        label: firstLine(item.input) ?? title,
+        label: compactLabel(firstLine(item.input) ?? title, workspaceRoot),
         input: clip(item.input),
         output: clip(item.output),
       };
@@ -247,14 +428,14 @@ function itemContent(
           ? `+${item.additions ?? 0} −${item.deletions ?? 0}`
           : null;
       return {
-        label: firstLine(displayPath(item.fileName)) ?? title,
+        label: compactLabel(firstLine(displayPath(item.fileName)) ?? title, workspaceRoot),
         input: paths,
         output: counts,
       };
     }
     case "file_search":
       return {
-        label: item.pattern ?? title,
+        label: compactLabel(item.pattern ?? title, workspaceRoot),
         input: item.pattern ?? null,
         output: item.results?.map((result) => result.fileName).join("\n") ?? null,
       };
@@ -268,7 +449,8 @@ function itemContent(
     }
     case "dynamic_tool":
       return {
-        label: item.toolName ?? title,
+        group: item.toolName ?? title?.split(/\s+/)[0] ?? null,
+        label: compactLabel(title ?? item.toolName ?? null, workspaceRoot),
         input: jsonText(item.input),
         output: jsonText(item.output),
       };
@@ -301,50 +483,18 @@ function itemContent(
   }
 }
 
-interface RowDraft {
-  readonly id: string;
-  readonly parentId: string | null;
-  readonly kind: TraceRowKind;
-  readonly turnId: string;
-  readonly textItemId: string | null;
-  readonly label: string;
-  readonly typeLabel: string;
-  readonly status: string;
-  readonly live: boolean;
-  readonly startedAtMs: number | null;
-  readonly endedAtMs: number | null;
-  readonly tokens: number | null;
-  readonly costUsd: number | null;
-  readonly input: string | null;
-  readonly output: string | null;
+interface RowDraft extends Omit<TraceRow, "parentId" | "depth" | "durationMs"> {
   readonly ordinal: number;
   readonly children: RowDraft[];
 }
 
 function toRow(draft: RowDraft, parentId: string | null, depth: number): TraceRow {
+  const { ordinal: _ordinal, children: _children, ...row } = draft;
   const durationMs =
     draft.startedAtMs !== null && draft.endedAtMs !== null
       ? Math.max(0, draft.endedAtMs - draft.startedAtMs)
       : null;
-  return {
-    id: draft.id,
-    parentId,
-    depth,
-    kind: draft.kind,
-    turnId: draft.turnId,
-    textItemId: draft.textItemId,
-    label: draft.label,
-    typeLabel: draft.typeLabel,
-    status: draft.status,
-    live: draft.live,
-    startedAtMs: draft.startedAtMs,
-    endedAtMs: draft.endedAtMs,
-    durationMs,
-    tokens: draft.tokens,
-    costUsd: draft.costUsd,
-    input: draft.input,
-    output: draft.output,
-  };
+  return { ...row, parentId, depth, durationMs };
 }
 
 function flatten(drafts: readonly RowDraft[], parentId: string | null, depth: number): TraceRow[] {
@@ -354,30 +504,6 @@ function flatten(drafts: readonly RowDraft[], parentId: string | null, depth: nu
     rows.push(...flatten(draft.children, draft.id, depth + 1));
   }
   return rows;
-}
-
-function pickMark(
-  rows: readonly TraceRow[],
-  value: (row: TraceRow) => number | null,
-  preferSteps: boolean,
-): string | null {
-  const measured = rows.filter((row) => {
-    const amount = value(row);
-    return amount !== null && amount > 0;
-  });
-  if (measured.length < 2) return null;
-  const preferred = preferSteps ? measured.filter((row) => row.kind !== "turn") : measured;
-  const pool = preferred.length >= 2 ? preferred : measured;
-  let best: TraceRow | null = null;
-  let bestValue = 0;
-  for (const row of pool) {
-    const amount = value(row) ?? 0;
-    if (amount > bestValue) {
-      best = row;
-      bestValue = amount;
-    }
-  }
-  return best?.id ?? null;
 }
 
 function reportedCost(projection: Projection) {
@@ -423,10 +549,9 @@ export function deriveThreadTrace(
   const runs = [...projection.runs].sort((left, right) => left.ordinal - right.ordinal);
   const drafts: RowDraft[] = [];
   let durationMs = 0;
-  let totalTokens = 0;
-  let tokensKnown = false;
-  let totalCost = 0;
-  let costKnown = false;
+  let totalUsage: TraceUsageParts | null = null;
+  let totalCost: TraceUsageParts | null = null;
+  const allTimeParts: TraceTimePart[][] = [];
   let live = false;
 
   for (const run of runs) {
@@ -446,16 +571,9 @@ export function deriveThreadTrace(
     const startedAtMs = turnStart.length > 0 ? Math.min(...turnStart) : null;
     const ends = [...times, ...(runEnd === null ? [] : [runEnd]), ...(runLive ? [nowMs] : [])];
     const endedAtMs = ends.length > 0 ? Math.max(...ends) : startedAtMs;
-    const tokens = runTokens(run, projection.attempts, projection.providerTurns);
-    if (tokens !== null) {
-      tokensKnown = true;
-      totalTokens += tokens;
-    }
-    const costUsd = runCostUsd(run, projection.attempts, projection.providerTurns, prices);
-    if (costUsd !== null) {
-      costKnown = true;
-      totalCost += costUsd;
-    }
+    const { usage, cost } = runUsage(run, projection.attempts, projection.providerTurns, prices);
+    if (usage !== null) totalUsage = addParts(totalUsage ?? ZERO_PARTS, usage);
+    if (cost !== null) totalCost = addParts(totalCost ?? ZERO_PARTS, cost);
     durationMs +=
       startedAtMs === null || endedAtMs === null ? 0 : Math.max(0, endedAtMs - startedAtMs);
     if (runLive) live = true;
@@ -483,20 +601,28 @@ export function deriveThreadTrace(
       const end = itemEnd ?? epoch(subagent?.completedAt);
       const liveRow = isLiveStatus(item.status) || isLiveStatus(subagent?.status ?? "");
       if (liveRow) live = true;
+      const label = content.label ?? typeLabel;
       const draft: RowDraft = {
         id: `item:${item.id}`,
-        parentId: null,
         kind: item.type === "subagent" ? "subagent" : "step",
+        category: itemCategory(item.type),
         turnId: run.id,
         textItemId: item.type === "assistant_message" || item.type === "reasoning" ? item.id : null,
-        label: content.label ?? typeLabel,
+        label,
         typeLabel,
+        group:
+          item.type === "command_execution"
+            ? commandHead(label)
+            : (content.group ?? (item.type === "subagent" ? label : typeLabel)),
         status: subagent?.status ?? item.status,
         live: liveRow,
         startedAtMs: start,
         endedAtMs: end,
         tokens: subagent?.workflow?.totalTokens ?? null,
         costUsd: null,
+        usage: null,
+        costParts: null,
+        timeParts: null,
         input: content.input,
         output: content.output,
         ordinal: item.ordinal,
@@ -518,8 +644,8 @@ export function deriveThreadTrace(
       if (agent.runId !== run.id || seenSubagents.has(agent.id)) continue;
       childRows.push({
         id: `subagent:${agent.id}`,
-        parentId: null,
         kind: "subagent",
+        category: "subagent",
         turnId: run.id,
         textItemId: null,
         label:
@@ -527,12 +653,16 @@ export function deriveThreadTrace(
           firstLine(agent.prompt) ??
           traceItemTypeLabel("subagent", resolve),
         typeLabel: traceItemTypeLabel("subagent", resolve),
+        group: firstLine(agent.title) ?? traceItemTypeLabel("subagent", resolve),
         status: agent.status,
         live: isLiveStatus(agent.status),
         startedAtMs: epoch(agent.startedAt),
         endedAtMs: epoch(agent.completedAt),
         tokens: agent.workflow?.totalTokens ?? null,
         costUsd: null,
+        usage: null,
+        costParts: null,
+        timeParts: null,
         input: clip(agent.prompt),
         output: clip(agent.result),
         ordinal: Number.MAX_SAFE_INTEGER,
@@ -541,21 +671,27 @@ export function deriveThreadTrace(
       if (isLiveStatus(agent.status)) live = true;
     }
     childRows.sort((left, right) => left.ordinal - right.ordinal);
+    const timeParts = turnTimeParts(childRows, startedAtMs, endedAtMs);
+    allTimeParts.push(timeParts);
 
     const turnDraft: RowDraft = {
       id: `run:${run.id}`,
-      parentId: null,
       kind: "turn",
+      category: "model",
       turnId: run.id,
       textItemId: lastAssistant?.id ?? null,
       label: turnLabel,
       typeLabel: traceItemTypeLabel("assistant_message", resolve),
+      group: turnLabel,
       status: run.status,
       live: runLive,
       startedAtMs,
       endedAtMs,
-      tokens,
-      costUsd,
+      tokens: usage === null ? null : sumParts(usage),
+      costUsd: cost === null ? null : sumParts(cost),
+      usage,
+      costParts: cost,
+      timeParts: mergeTimeParts([timeParts]),
       input: clip(userMessage?.type === "user_message" ? userMessage.text : null),
       output: null,
       ordinal: run.ordinal,
@@ -569,122 +705,127 @@ export function deriveThreadTrace(
     rows,
     turnCount: runs.length,
     durationMs,
-    tokens: tokensKnown ? totalTokens : null,
-    costUsd: costKnown ? totalCost : null,
+    tokens: totalUsage === null ? null : sumParts(totalUsage),
+    costUsd: totalCost === null ? null : sumParts(totalCost),
     reportedCost: reportedCost(projection),
-    marks: {
-      slowestRowId: pickMark(rows, (row) => row.durationMs, true),
-      costliestRowId: pickMark(rows, (row) => row.tokens, true),
-    },
+    usage: totalUsage,
+    costParts: totalCost,
+    timeParts: mergeTimeParts(allTimeParts),
     live,
   };
 }
 
-function layoutTimeBars(rows: readonly TraceRow[]): ReadonlyMap<string, TraceBar> {
-  const bars = new Map<string, TraceBar>();
-  const turns = rows.filter((row) => row.kind === "turn");
-  let rawDuration = 0;
-  for (const turn of turns) {
-    rawDuration +=
-      turn.startedAtMs !== null && turn.endedAtMs !== null
-        ? Math.max(0, turn.endedAtMs - turn.startedAtMs)
-        : 0;
-  }
-  const gap = rawDuration > 0 ? rawDuration * 0.006 : 0.25;
-  const fallback = rawDuration > 0 ? rawDuration * 0.004 : 1;
-  const blocks = new Map<string, { start: number; duration: number }>();
-  let cursor = 0;
-  for (const turn of turns) {
-    const measured =
-      turn.startedAtMs !== null && turn.endedAtMs !== null
-        ? Math.max(0, turn.endedAtMs - turn.startedAtMs)
-        : 0;
-    const duration = measured > 0 ? measured : fallback;
-    blocks.set(turn.turnId, { start: cursor, duration });
-    cursor += duration + gap;
-  }
-  const axis = Math.max(cursor - (turns.length > 1 ? gap : 0), 1);
-  const turnWindows = new Map(
-    turns.map((turn) => [turn.turnId, { start: turn.startedAtMs, end: turn.endedAtMs }]),
-  );
-
-  for (const row of rows) {
-    const block = blocks.get(row.turnId);
-    if (block === undefined) {
-      bars.set(row.id, { start: 0, size: 0 });
-      continue;
-    }
-    if (row.kind === "turn") {
-      bars.set(row.id, { start: block.start / axis, size: block.duration / axis });
-      continue;
-    }
-    const window = turnWindows.get(row.turnId);
-    const turnStart = window?.start ?? row.startedAtMs ?? block.start;
-    const relativeStart =
-      row.startedAtMs === null
-        ? 0
-        : Math.min(Math.max(row.startedAtMs - turnStart, 0), block.duration);
-    const relativeEnd =
-      row.endedAtMs === null
-        ? relativeStart
-        : Math.min(Math.max(row.endedAtMs - turnStart, 0), block.duration);
-    bars.set(row.id, {
-      start: (block.start + relativeStart) / axis,
-      size: Math.max(0, relativeEnd - relativeStart) / axis,
-    });
-  }
-  return bars;
+/** A step's place in its turn's own time window; null when either has no measured time. */
+export function stepSpan(step: TraceRow, turn: TraceRow): TraceSpan | null {
+  const from = turn.startedAtMs;
+  const to = turn.endedAtMs;
+  if (from === null || to === null || to <= from || step.startedAtMs === null) return null;
+  const length = to - from;
+  const clamp = (value: number) => Math.min(Math.max(value, 0), 1);
+  const start = clamp((step.startedAtMs - from) / length);
+  const end = clamp(((step.endedAtMs ?? step.startedAtMs) - from) / length);
+  return { start, size: Math.max(0, end - start) };
 }
 
-function layoutCumulativeBars(
-  rows: readonly TraceRow[],
-  value: (row: TraceRow) => number | null,
-): ReadonlyMap<string, TraceBar> {
-  const raw = new Map<string, TraceBar>();
-  let cursor = 0;
-  for (const row of rows) {
-    // Only a turn's own ledger feeds the running total: its steps are already inside it.
-    const amount = row.kind === "turn" ? (value(row) ?? 0) : 0;
-    raw.set(row.id, { start: cursor, size: Math.max(0, amount) });
-    cursor += Math.max(0, amount);
-  }
-  const total = cursor;
-  const bars = new Map<string, TraceBar>();
-  for (const [id, bar] of raw) {
-    bars.set(
-      id,
-      total > 0 ? { start: bar.start / total, size: bar.size / total } : { start: 0, size: 0 },
+/** A turn's top-level steps as colored segments, neighbors of one kind merged so long turns stay cheap to draw. */
+export function turnActivity(turn: TraceRow, steps: readonly TraceRow[]): readonly TraceSegment[] {
+  const children = steps.filter((step) => step.depth === turn.depth + 1);
+  const segments: TraceSegment[] = children.flatMap((step) => {
+    const span = stepSpan(step, turn);
+    return span === null
+      ? []
+      : [{ ...span, category: step.category, failed: isFailedStatus(step.status) }];
+  });
+  const from = turn.startedAtMs;
+  const to = turn.endedAtMs;
+  if (from !== null && to !== null && to > from) {
+    const intervals = children.flatMap((step) =>
+      step.startedAtMs !== null && step.endedAtMs !== null
+        ? [[step.startedAtMs, step.endedAtMs] as const]
+        : [],
     );
-  }
-  return bars;
-}
-
-/** Bars for the visible rows, in fractions of the measure's whole. */
-export function layoutTraceBars(
-  rows: readonly TraceRow[],
-  measure: TraceMeasure,
-): ReadonlyMap<string, TraceBar> {
-  if (measure === "time") return layoutTimeBars(rows);
-  return layoutCumulativeBars(
-    rows,
-    measure === "tokens" ? (row) => row.tokens : (row) => row.costUsd,
-  );
-}
-
-/** The rows a collapse state leaves on screen, in order. */
-export function visibleTraceRows(
-  rows: readonly TraceRow[],
-  collapsed: ReadonlySet<string>,
-): readonly TraceRow[] {
-  if (collapsed.size === 0) return rows;
-  const hiddenParents = new Set<string>();
-  const visible: TraceRow[] = [];
-  for (const row of rows) {
-    if (row.parentId !== null && (collapsed.has(row.parentId) || hiddenParents.has(row.parentId))) {
-      hiddenParents.add(row.id);
-      continue;
+    for (const [start, end] of uncoveredGaps(intervals, from, to)) {
+      if (end - start <= IDLE_GAP_MS) continue;
+      const length = to - from;
+      segments.push({
+        start: (start - from) / length,
+        size: (end - start) / length,
+        category: "idle",
+        failed: false,
+      });
     }
-    visible.push(row);
   }
-  return visible;
+  segments.sort((left, right) => left.start - right.start);
+  const merged: TraceSegment[] = [];
+  for (const segment of segments) {
+    const last = merged[merged.length - 1];
+    if (
+      last !== undefined &&
+      last.category === segment.category &&
+      last.failed === segment.failed &&
+      segment.start <= last.start + last.size + 0.004
+    ) {
+      merged[merged.length - 1] = {
+        ...last,
+        size: Math.max(last.start + last.size, segment.start + segment.size) - last.start,
+      };
+    } else {
+      merged.push(segment);
+    }
+  }
+  return merged;
+}
+
+/** Repeats of one kind of work, summed, so a trace can say where time went. */
+export interface TraceSink {
+  readonly key: string;
+  readonly label: string;
+  readonly category: TraceCategory;
+  readonly count: number;
+  readonly failed: number;
+  readonly totalMs: number;
+  /** Its steps, slowest first. */
+  readonly steps: readonly TraceRow[];
+}
+
+/** Groups top-level steps by what they ran, biggest total time first; nested work is inside its parent's time. */
+export function traceSinks(rows: readonly TraceRow[]): TraceSink[] {
+  const sinks = new Map<string, { label: string; category: TraceCategory; steps: TraceRow[] }>();
+  for (const row of rows) {
+    if (row.depth !== 1) continue;
+    const key = `${row.category}:${row.group}`;
+    const sink = sinks.get(key);
+    if (sink) sink.steps.push(row);
+    else sinks.set(key, { label: row.group, category: row.category, steps: [row] });
+  }
+  return [...sinks]
+    .map(([key, sink]) => ({
+      key,
+      label: sink.label,
+      category: sink.category,
+      count: sink.steps.length,
+      failed: sink.steps.filter((step) => isFailedStatus(step.status)).length,
+      totalMs: sink.steps.reduce((sum, step) => sum + (step.durationMs ?? 0), 0),
+      steps: [...sink.steps].sort(
+        (left, right) => (right.durationMs ?? 0) - (left.durationMs ?? 0),
+      ),
+    }))
+    .sort((left, right) => right.totalMs - left.totalMs || right.count - left.count);
+}
+
+const SHARED_PREFIX_MIN = 24;
+
+/** Drops the long prefix that steps in one sink share, so the part that differs stays visible. */
+export function distinctLabels(labels: readonly string[]): readonly string[] {
+  const first = labels[0];
+  if (first === undefined || labels.length < 2) return labels;
+  let shared = first.length;
+  for (const label of labels) {
+    let index = 0;
+    while (index < shared && index < label.length && label[index] === first[index]) index++;
+    shared = index;
+  }
+  const cut = first.lastIndexOf(" ", shared);
+  if (cut < SHARED_PREFIX_MIN) return labels;
+  return labels.map((label) => `…${label.slice(cut)}`);
 }
