@@ -10,6 +10,7 @@ import {
   type UsageSource,
   type UsagePricing,
   type UsageSummary,
+  type UsageModelPriceOverride,
   type UsageSummaryInput,
   UsageReadError,
 } from "@t3tools/contracts";
@@ -53,6 +54,7 @@ import {
 import {
   createOverrideRateTable,
   isUnlistedModel,
+  lookupRate,
   parseRateTable,
   type RateTable,
 } from "./usagePricing.ts";
@@ -172,6 +174,9 @@ export class UsageService extends Context.Service<
   {
     readonly readSummary: (input: UsageSummaryInput) => Effect.Effect<UsageSummary, UsageReadError>;
     readonly refreshRates: Effect.Effect<UsagePricing>;
+    readonly modelPrices: (
+      models: ReadonlyArray<string>,
+    ) => Effect.Effect<Record<string, UsageModelPriceOverride>>;
   }
 >()("t3/usage/UsageService") {}
 
@@ -355,6 +360,39 @@ export const make = Effect.gen(function* () {
     Effect.map(pricing),
     Effect.withSpan("UsageService.refreshRates"),
   );
+
+  const modelPrices = Effect.fn("UsageService.modelPrices")(function* (
+    models: ReadonlyArray<string>,
+  ) {
+    // Unreadable settings still leave the published rates to answer with.
+    const settings = yield* settingsService.getSettings.pipe(
+      Effect.catchCause(() => Effect.succeed(null)),
+    );
+    yield* ensureRates(false);
+    const aliases = resolveModelAliases(settings?.usageModelAliases ?? {});
+    const overrides = settings?.usagePriceOverrides ?? {};
+    const priced = models.map((model) => aliases.get(model) ?? model);
+    yield* refreshForUnlistedModels(
+      new Set(priced.filter((model) => !Object.hasOwn(overrides, model))),
+    );
+    const prices: Record<string, UsageModelPriceOverride> = {};
+    for (const [index, model] of models.entries()) {
+      const rateModel = priced[index]!;
+      if (Object.hasOwn(overrides, rateModel)) {
+        prices[model] = overrides[rateModel]!;
+        continue;
+      }
+      const rate = lookupRate(rates, rateModel);
+      if (rate === null) continue;
+      prices[model] = {
+        inputCostPerMillionTokens: rate.inputCostPerToken * 1_000_000,
+        outputCostPerMillionTokens: rate.outputCostPerToken * 1_000_000,
+        cacheReadCostPerMillionTokens: rate.cacheReadCostPerToken * 1_000_000,
+        cacheWriteCostPerMillionTokens: rate.cacheCreationCostPerToken * 1_000_000,
+      };
+    }
+    return prices;
+  });
 
   const readSettings = settingsService.getSettings.pipe(
     Effect.catchCause(
@@ -1349,7 +1387,7 @@ export const make = Effect.gen(function* () {
     return yield* Deferred.await(deferred);
   });
 
-  return { readSummary, refreshRates, awaitPersisted } as const;
+  return { readSummary, refreshRates, modelPrices, awaitPersisted } as const;
 });
 
 export const layer = Layer.effect(UsageService, make);

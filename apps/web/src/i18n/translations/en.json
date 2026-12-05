@@ -10508,7 +10508,7 @@
   "74dadde9f8390c68": "Turns",
   "fc8d93f8918fdff7": "This provider doesn't report token usage for its turns.",
   "0d3b57ca79015759": "The provider reports one total for the conversation. Set a price for this model on the Usage page to see each turn.",
-  "947fd7e82c496aac": "This provider doesn't report what each turn cost. Set a price for this model on the Usage page to see it here.",
+  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "83b8f556001de910": "Who spent it",
   "21a392236b8f4581": "This thread",
   "3d9a5f0a58c2fd27": "Open its thread",

@@ -1271,6 +1271,48 @@ describe("UsageService", () => {
       }),
   );
 
+  it.effect("prices models per million from aliases, overrides, and the published table", () =>
+    Effect.gen(function* () {
+      const { home, settings } = yield* setup;
+      const prices = yield* Effect.gen(function* () {
+        const service = yield* UsageService.make;
+        return yield* service.modelPrices(["listed", "preview", "custom", "unknown"]);
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(
+          layerService({
+            prefix: "usage-model-prices",
+            home,
+            ratesDocument: {
+              listed: {
+                input_cost_per_token: 0.000002,
+                output_cost_per_token: 0.00001,
+                cache_read_input_token_cost: 0.0000002,
+              },
+            },
+            settings: {
+              ...settings,
+              usageModelAliases: { preview: "listed" },
+              usagePriceOverrides: {
+                custom: { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 2 },
+              },
+            },
+          }),
+        ),
+      );
+      const listed = prices["listed"];
+      assert.deepStrictEqual(Object.keys(prices).sort(), ["custom", "listed", "preview"]);
+      assert.deepStrictEqual(prices["preview"], listed);
+      assert.deepStrictEqual(prices["custom"], {
+        inputCostPerMillionTokens: 1,
+        outputCostPerMillionTokens: 2,
+      });
+      assert.closeTo(listed!.inputCostPerMillionTokens, 2, 1e-9);
+      assert.closeTo(listed!.outputCostPerMillionTokens, 10, 1e-9);
+      assert.closeTo(listed!.cacheReadCostPerMillionTokens!, 0.2, 1e-9);
+    }),
+  );
+
   it.effect("prices Pi usage mapped onto a Pi model at that model's rate", () =>
     Effect.gen(function* () {
       const { home, settings } = yield* setup;

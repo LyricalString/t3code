@@ -611,6 +611,10 @@
       "types": "./src/state/contextUsage.ts",
       "default": "./src/state/contextUsage.ts"
     },
+    "./state/model-prices": {
+      "types": "./src/state/modelPrices.ts",
+      "default": "./src/state/modelPrices.ts"
+    },
     "./state/mcp-apps": {
       "types": "./src/state/mcpApps.ts",
       "default": "./src/state/mcpApps.ts"
