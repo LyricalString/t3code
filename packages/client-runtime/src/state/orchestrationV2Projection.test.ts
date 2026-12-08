@@ -17,6 +17,7 @@ import {
   ProviderInstanceId,
   NodeId,
   ProviderThreadId,
+  ProviderTurnId,
   RunId,
   ThreadId,
   TurnItemId,

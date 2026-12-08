@@ -3,7 +3,6 @@ import { describe, expect, it } from "vite-plus/test";
 import type { UsageSource } from "@t3tools/contracts";
 
 import {
-  formatDateTimeShort,
   formatHourShort,
   formatPercent,
   formatTokens,
@@ -74,6 +73,18 @@ describe("hourly usage formatting", () => {
     expect(window.resolution).toBe("hour");
     expect(window.sinceTime).toBe("2026-08-10T12:37:00.000Z");
     expect(window.untilTime).toBe("2026-08-11T12:37:00.000Z");
+  });
+
+  // Node 24's CLDR 48 spelled the h23 hour+zone skeleton "01h EDT"; pin the label's shape.
+  it("disambiguates repeated hours during a fall-back transition", () => {
+    expect(formatHourShort("2026-11-01T05:37:00.000Z", "America/New_York")).toBe("1 AM EDT");
+    expect(formatHourShort("2026-11-01T06:37:00.000Z", "America/New_York")).toBe("1 AM EST");
+    expect(formatHourShort("2026-11-01T05:37:00.000Z", "America/New_York", false)).toBe(
+      "01:00 EDT",
+    );
+    expect(formatHourShort("2026-11-01T06:37:00.000Z", "America/New_York", false)).toBe(
+      "01:00 EST",
+    );
   });
 });
 

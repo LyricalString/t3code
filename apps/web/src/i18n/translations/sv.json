@@ -19480,7 +19480,6 @@
   "2cc1ee6977e4b43a": "Godkänn appen på GitHub för att slutföra inloggningen.",
   "7979a498bb621ce5": "En mycket högre gräns för GitHub API än en personlig token eller gh login.",
   "f3884f4e29e50718": "Logga in med GitHub",
-  "edf393ff951b533a": "Välkommen till T3 Code",
   "f932a5c20cca3fa7": "Logga in nedan för bästa upplevelse",
   "4ce0ed431793c08c": "Logga in med Google",
   "ac1c9d60f51adb0b": "Logga in med e-post",
@@ -22909,121 +22908,6 @@
   "f08ca0f6d84097e7": "Violett",
   "cd31ebcb15054d4a": "Etikett",
   "f53a96bb128b01a7": "Kunde inte ange trådens fas",
-  "078f2b8cc66de67c": "Det gick inte att läsa in förhandsvisningen av filen.",
-  "6502b0bb43939849": "Typ av fråga",
-  "4a5552a96b6b96c3": "Kontrollerar den nedladdade körmiljön.",
-  "e08377f02017f8f7": "Den här filen är inte tillgänglig eller för stor för att förhandsvisas.",
-  "b1f5101e4ce5006d": "Där T3 Code sparar sina data och worktrees",
-  "df1177f86abd8b79": "Den konfigurerade Antigravity-körmiljön har inte kontrollerats.",
-  "9171a17ebce5bfc3": "Installera Antigravity",
-  "e26f7c696cf86423": "Körs",
-  "7bae8ad099c8ab34": "Mer",
-  "695341c69ea20097": "Behöver dig",
-  "bf85cd584645f3df": [["results"], " resultat i ", ["files"], " filer"],
-  "994e0d1af89fc587": [["step"], " · transkript"],
-  "05c953d942199bee": "Uppdatering redo att laddas ned",
-  "bc85bb8d4aef91a2": "Uppdatera Antigravity",
-  "40ef11933aa35e8e": "⌘/Ctrl Enter för att skicka",
-  "402ea76cc48ce536": "Sökväg till Grok CLI-binären.",
-  "91944040850cf263": "Miljöns etikett får inte vara tom.",
-  "d2332b6459392f0d": [
-    "Använder ",
-    ["usage"],
-    " medan minnet gör agenterna långsamma. Att stoppa den hjälper resten."
-  ],
-  "53e3445f40979e50": "Läser konversationshistoriken.",
-  "343254bd9478dcea": "Inga frågor av den här typen väntar på dig.",
-  "a2a27acd6d1908e1": [["results"], "+ resultat i ", ["files"], " filer"],
-  "46872f05bed2a4fa": "Förhandsvisning av notebooks är begränsad till filer under 8 MB.",
-  "e5998552f8cae195": "Det gick inte att byta namn på miljön",
-  "1608adbee6a360c8": "Aktivera Antigravity",
-  "359ab84295216d99": ["Stängde ", ["closed"], " av ", ["total"], " pull requests"],
-  "501ce2d99da8bfd1": "Konfigurera en agent för att starta.",
-  "d072dc45541c7eba": "Packar upp Antigravity.",
-  "8d190462c2dd9550": "Stäng panelen",
-  "29c315e16c5b92cc": "T3 Connect-miljöer kan inte byta namn här.",
-  "86035892a3da1db2": [
-    [
-      "count",
-      "plural",
-      {
-        "one": ["Importera ", ["count"], " projekt och dess trådar"],
-        "other": ["Importera ", ["count"], " projekt och deras trådar"]
-      }
-    ]
-  ],
-  "5fce5b793c892c28": [
-    "API-uppskattningen utesluter",
-    " ",
-    {
-      "i": 1,
-      "v": "v"
-    },
-    " poster utan pris."
-  ],
-  "1ec29f1f7d559e0f": "Den konfigurerade Antigravity-körmiljön är inte tillgänglig.",
-  "a6db5719ad269d1a": ["Alla arbetsflöden (", ["count"], ")"],
-  "f88774b9dfd9adb3": "Bredvid körningen",
-  "5b2c6347bde9c5e5": [
-    "Alla med dikteringsåtkomst till ",
-    ["environment"],
-    " kan debitera den här nyckeln."
-  ],
-  "74c54131272cc171": "Installera och hantera Antigravity.",
-  "9dfd96ff959515b2": "Agent",
-  "f0e9c50b8128116f": "Etiketten sparades inte.",
-  "12213bee093a9859": "Etikett",
-  "6d23170d98e6ecbb": "Ansluten till ChatGPT.",
-  "4cf0b3f33d06a841": "Konfiguration av Antigravity",
-  "0b52e7b44f85c726": "Den mikrofonen är urkopplad. Välj en annan.",
-  "8198a326afacb515": "Ansluten med ditt Codex CLI.",
-  "eea8f9ab48458d90": "Öppet bredvid körningen",
-  "d7f98b25055ea418": "Inget körs.",
-  "27d6b47d06fe4af6": "Uppdatera miljön för att hantera Antigravity.",
-  "f50d5677e8133490": "Alla",
-  "5b0a41a3a0a0caba": "Ersätt API-nyckel",
-  "dad7e61158a4075a": "Vilka körningar",
-  "3525064e6cf55976": ["Minnet gör agenterna långsamma på ", ["count"], " datorer"],
-  "d231933c667aec40": "Koda med ditt ChatGPT-abonnemang.",
-  "e22c03de4e764460": "Hantera diktering med OpenRouter",
-  "1dee3d6aebe912dd": "Textförhandsvisning stöder filer på upp till 256 MB.",
-  "c0324e108c6974ad": "Vald mikrofon (inte tillgänglig)",
-  "85e54785ad23f0a9": [
-    "Konfigurerar",
-    " ",
-    {
-      "t": "span",
-      "i": 1,
-      "c": {
-        "i": 2,
-        "v": "v"
-      }
-    },
-    "."
-  ],
-  "4da3405f90f44f9a": ["Minnet gör agenterna långsamma på ", ["name"]],
-  "fd92bce32a0965f3": "Kontrollerar Antigravity-körmiljön.",
-  "2f306aeccaa55cf6": "Förhandsvisning av RTF är begränsad till filer under 8 MB.",
-  "76e2fbdd0af19a6b": [["free"], " ledigt"],
-  "71adc93e24141120": "Kontrollerar...",
-  "f6d97f9b7f3d8ace": "Vald mikrofon (inte tillgänglig)",
-  "b12c91a8ad1a965e": "Hantera OpenRouter",
-  "847ec2ad5b53f900": "Minnet gör agenterna långsamma",
-  "a3bf51268bc1a6eb": "Konversationshistorik",
-  "bda714d03cbf0785": "Inga körningar än.",
-  "fde4e843d123ffe2": "Stäng flik",
-  "f299f44b785e5853": "Arbetsflödeskörning",
-  "0be9c94f32dd62cd": "t.ex. Aurora",
-  "a697d09d9d25dd04": "Redo",
-  "71d9dcb4ac0430f8": "Installera om Antigravity",
-  "3910d7460bbb090c": "Kontrollerar ditt Codex CLI...",
-  "aef880ea5764d8c4": "Välj en körning först",
-  "b44b7feeda729d88": "Kunde inte läsa konfigurationsstatusen. Återanslut och försök igen.",
-  "4d5b104acfa26dae": "Öppna som en hel tråd",
-  "d272c89b1bd1efcf": "Nedladdning av Antigravity",
-  "adb02e7b08c65a4a": "Fortsätt med ChatGPT",
-  "850c0ee1a4e84cdc": ["Konfigurera: ", ["agent"]],
-  "1f756cddcf5cbbd2": "Kunde inte spara Codex-konfigurationen",
   "20d1c7eb1dd9876e": "Återställd",
   "802d1e901743f5ab": "Inga omgångar än",
   "e2fc54cf99f1e489": "Komprimering",
@@ -23133,5 +23017,959 @@
     " tokens har inget känt pris och lämnas utanför kostnaden. Ange ett pris på sidan Användning."
   ],
   "a1452979cc506613": "Tokenanvändning visas när varje modellförfrågan är klar.",
-  "d4aad78150607df8": "Open in Trace"
+  "d4aad78150607df8": "Open in Trace",
+  "d9496b9763a7f3b3": "Adding the machine timed out.",
+  "1a6b9a352e22522d": "Wake group",
+  "191adbb054026bc0": "Read-aloud voice",
+  "7fd6e543b3d475d1": [["value"], "h"],
+  "f52e87345a345e4a": [["server"], " needs a sign-in in T3 Code"],
+  "3054a3b9fe618eeb": ["In group ", ["name"]],
+  "09b131a81b2a523b": "Couldn’t start signing in with OpenRouter. Try again.",
+  "9cdd790f59a62a8e": "Environment variables",
+  "88e1a60a5763ae49": "press",
+  "3cb18bcc0f51cfd2": "Starting the official installer…",
+  "d94081fe7365f85b": "Could not add the machine:",
+  "a09e9567c6f08d66": ["T3 Code doesn't keep these settings: ", ["settings"], "."],
+  "2bd26446508bc312": "This machine request no longer exists.",
+  "d9b307729a2ddeaf": "Machine name",
+  "e2ee6e4a9f2bcaaa": "Turned off in settings. T3 Code still holds its sign-in.",
+  "4674823505f89562": "Agents reach HTTP MCP servers through T3 Code, which signs them in and keeps the sign-in out of the agent's config. Servers signed in elsewhere sign in again here. Open threads switch over when their agent restarts.",
+  "6b73fbb752c59656": [["provider"], " is not signed in on ", ["computer"]],
+  "2d83ef9a9653d5cc": "Sign in to Codex",
+  "3a00471c7a24c9ca": "Default",
+  "e18015e452847023": "Previews support disk images with an HFS+ volume.",
+  "5b2d286c615193ef": "Linked item",
+  "db71c0643c33a4eb": "The picked run",
+  "eb18941d08cbd941": "Unreachable",
+  "5022f68899d7f68b": "Search speech models",
+  "d3262164682ff1f5": ["Edit ", ["server"]],
+  "1f9bc880de61009e": "Install",
+  "0d3c18666db35887": ["Group actions for ", ["name"]],
+  "b71568956ab7ff02": ["Pin ", ["label"]],
+  "f6781685f0d26730": "Add to group…",
+  "cc1a9b02fe13c9a9": "Runs on this machine. T3 Code still holds its sign-in.",
+  "15dd6ee655517763": "Could not resume speech.",
+  "d4a54e392cc7b9aa": ["Added ", ["server"]],
+  "eed34bc76fe74838": "Enter an http:// or https:// URL.",
+  "f1163af4ee00a757": ["Finish signing in at ", ["host"], ". This page updates when you are done."],
+  "b971c34c2a6001c1": "Speed",
+  "cd4d7b3556bc9fdf": "The pasted image has not finished copying. Paste again in a moment.",
+  "19e2a9ff13a49122": "Voice",
+  "ac0aa5d12ede894b": "Loading workflow runs",
+  "2aa206bd0360e04e": [["name"], " setup"],
+  "5b89593fcd070edf": "may be stalled",
+  "3f48a92617b7e6ce": "Pinned",
+  "0dba2de5d251a13e": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " needs a reason. Write it, then press"
+  ],
+  "1c5d25b5c3efcf91": "SSE transport",
+  "f59c4eab59b5c8dd": "Add an MCP server",
+  "a38e1ea592180dcf": "Order",
+  "fff4e0dabbb7668d": "New thread in group",
+  "621605b2a21e3ef5": "Installed",
+  "1a0156884c000be7": "The picked question",
+  "3a47c1420ef44a91": "All agents",
+  "b406fdff78ca6204": "Playback speed.",
+  "14f96c8b70800339": "Couldn't read your agents' configs",
+  "c0012a8eed24d513": ["Authenticated as ", ["account"]],
+  "9d4f6d521e23b390": "Could not reject the machine:",
+  "0f2d3267c005ee86": "reason",
+  "80c048a9aa342fd6": "move",
+  "d714166664a03cf0": [
+    "Everyone using ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " for dictation or read aloud on",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    " ",
+    "will lose access."
+  ],
+  "8b883c038d6b98a6": "Could not reject machine",
+  "87f474254f5564fe": "Turned off in settings.",
+  "7934a79b6cf5cf3e": "Back to the list",
+  "1d45e88138b4a837": "Update ready to download",
+  "cdbde8a55afbeccc": "Add one here, or from the servers your agents use below.",
+  "c2ac0eee8da337ef": "Give it a name without spaces.",
+  "56f2dbd498ad43c7": "Couldn't reach it to check for a sign-in.",
+  "73ae933280f91012": "Syncing threads...",
+  "867aad9fa51d58df": "Set up all",
+  "90dc1a10c5f91071": ["Could not list pinned targets: ", ["cause"]],
+  "adbdddea9a7ee3ec": "Unload now",
+  "cae9a2562d292fb2": "Removed when you sign out of T3 Connect or switch accounts.",
+  "1513a15edb785f58": "Back to run",
+  "4f6d4b853f5e7adc": "Snooze group",
+  "19eb5d33bba23381": "The MCP gateway is off, so agents don't use these sign-ins.",
+  "e7099a2abf7a2773": "tts text to speech speak read aloud Grok OpenRouter ElevenLabs voice playback",
+  "f119b08bc6441449": "Use a client you registered with the server, for servers such as Google's that don't let T3 Code register one.",
+  "42ea98e35c9634c1": ["Every ", ["provider"], " host is turned off."],
+  "a64fc1719e73c34e": "Read from here",
+  "e9f4c03a60bb16e0": "From",
+  "9cbfb8fc9be6b579": ["Watching pull requests ", ["references"]],
+  "4d46008614db6682": "Connect to this environment through T3 Connect before pairing directly.",
+  "f5fc4bc69775b43d": "The connected environment did not report any projects.",
+  "6dc60d2bf74253b3": "Show all navigation entries",
+  "eea200a1bede92b3": [["count"], " waiting"],
+  "954a6cf2ca4a8afd": "Add",
+  "e395a22746810e5d": "This OpenRouter sign-in expired. Sign in again.",
+  "3156457de567e2e3": "Read-aloud speed",
+  "00599d4c3d46849e": "Find in file",
+  "f6b33f6c6ccc404d": "Selection actions",
+  "f171602fc732804c": "Hide command",
+  "4b38d6d240fa28ea": "Arguments, one per line",
+  "b0900f4938210634": "API key",
+  "9e04b82c3fc2dbe5": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " changed file"],
+        "other": [["count"], " changed files"]
+      }
+    ]
+  ],
+  "b9c4c7d3dfe7987e": "Client registration",
+  "b6b373dd217d8ca9": "Ask in side chat",
+  "91fd96002f12aebc": "Plan updated",
+  "dae732e30148d98c": "Off",
+  "ed16b7112186fcee": "Found in your agents",
+  "27e7ad8e58037a82": "The MCP gateway is off, so you can't sign in here.",
+  "016a8894ec3445da": "Ungroup threads",
+  "7d63b633f9abbc41": [
+    [
+      "total",
+      "plural",
+      {
+        "one": ["Closed ", ["closed"], " of ", ["total"], " pull request"],
+        "other": ["Closed ", ["closed"], " of ", ["total"], " pull requests"]
+      }
+    ]
+  ],
+  "be7ff035ead03fdb": [["shortcut"], " to send"],
+  "cf60d69dc03bf548": "This route changed or was removed while pairing.",
+  "9d81377ebcc1ad8c": ["Value of ", ["name"]],
+  "172bd168010e1783": "No speech model matches.",
+  "60b223a4ed49fb07": "This machine's key changed. Refresh and compare the code again.",
+  "c4bc14284dfb850e": "Preview",
+  "6d094f19f872ffda": "Tools",
+  "19ec7f443ee94399": "Update T3 Code on this environment to pair directly.",
+  "eacca1311c486942": [["name"], " download"],
+  "8c543c73a3b7c3f5": "Remove an MCP server",
+  "a91876ba6f77c9da": "Could not reject the machine.",
+  "5a67b54b4d3b5e88": "Pick with a number, then confirm with Enter, or click a choice.",
+  "9ed2e7d282523c0e": [
+    ["environment"],
+    " has no ",
+    ["company"],
+    " API key. Add one with the key button."
+  ],
+  "5609160185fd6322": [
+    "asked",
+    " ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "a9daa49a2cea608e": "Back to question",
+  "b1d47cb8da547ee1": "Threads stay in their current lists.",
+  "cb6e8342b756a092": "beta group related threads sidebar machines",
+  "56aab9a5adf8bd92": "Could not load machine requests:",
+  "0f9626425493a0bf": "No speech model is loaded.",
+  "6e3c8364346c2462": ["Almost out of disk space · ", ["free"], " free"],
+  "3a11ba8042e776cd": [
+    ["results"],
+    " ",
+    [
+      "resultCount",
+      "plural",
+      {
+        "one": "result",
+        "other": "results"
+      }
+    ],
+    " in ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "file",
+        "other": "files"
+      }
+    ]
+  ],
+  "2738331b829934c0": "Could not pin environment",
+  "de83551dc1d3e27f": "open linked item",
+  "bee4ec4cd3cfddf7": "Updating the key keeps read aloud on.",
+  "58a95270c996a4c9": ["Running low on disk space · ", ["free"], " free"],
+  "462408c0af7ee994": "Failed to copy the sign-in code to the clipboard.",
+  "2c88228dcf68136f": "Click a choice, or press Esc and pick with a number.",
+  "109d9b2e249f0b3b": "Some threads could not be updated",
+  "334f545e31230af8": "Other ways to sign in",
+  "db135655b9ec1f23": [["percent"], "% used · 1 disk · ", ["name"]],
+  "7d15dc75ec276b91": "Reading your agents' configs…",
+  "93cd1976850fed52": ["Relay rejected the machine request (", ["reason"], ")."],
+  "e960190b2d7ffefd": [["host"], " opened"],
+  "9b69b797e414b981": ["Could not start sign-in to ", ["agent"], "."],
+  "184c28e16922152d": "This is T3 Code. Your agent’s response is ready to read aloud.",
+  "7d5509b89344d487": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " agent ready."],
+        "other": [["count"], " agents ready."]
+      }
+    ]
+  ],
+  "245104e37f2b1ee4": "Sign in from a terminal here. This page updates when you are done.",
+  "dad537d19fd2b20d": [["free"], " free of ", ["total"]],
+  "08a29ac62ed7b44d": "Unpin",
+  "78b96e6088c4cb45": "Remove from group",
+  "8e581086faee8a75": "Read the prose and inline identifiers without narrating fenced code blocks.",
+  "92d17671e6a4dff8": "Play preview",
+  "06a6837ef2355d03": "Checking saved environments on this device.",
+  "a0853e7a9b995cd3": "Back to decision",
+  "a0e3354bdf2fe7d5": "Pin",
+  "eeb001ea5e6cefc8": "Could not unload the model",
+  "e2927f34730718d0": "Interrupt requested",
+  "1cc2901cea59419c": "How to show workflows",
+  "26aafec418058787": "On this device",
+  "77073122a060f708": [
+    "Sending ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "…"
+  ],
+  "642b2fc0473884a4": "Reads its conversation history, and its sign-in to ask Google for your limits.",
+  "826346d0d6895dd7": "Add machine",
+  "4002187b09b9de57": "None of Claude, Codex, Grok Build, Kiro, Antigravity or fx names one in its config.",
+  "64b7380f4187297c": "The speech engine is busy.",
+  "add9fe899cdbb545": "Connect to this environment to rename it.",
+  "46d479d1b152442f": ["Saved ", ["server"]],
+  "710b4429b8e77959": "You are offline",
+  "0a75e07822f0a9dc": "Could not change the model. Try again.",
+  "d13b02f1d40e3334": "Reopen group",
+  "912fa18b4e5bb780": "Unsettle",
+  "08ec49219b8af68b": "Listing this disk image needs more than 128 MB of data.",
+  "e94ce5cca0d498b3": "Load anyway",
+  "f4abbd30baa9742f": "OpenRouter didn’t accept this code. Sign in again.",
+  "c6441dec648218e1": "Every agent in this environment gets it.",
+  "95392c8b9041ca83": "Default voice",
+  "30e0e6c6c14637ab": "Sign-in stopped.",
+  "b614bcadc63db44f": [
+    "Not authenticated on this server. Sign in with the ",
+    ["tool"],
+    " tool on the server host, or save a token here."
+  ],
+  "d0a704131bf21945": "tools mcp server add edit remove sign in sign out oauth gateway connector token revoke",
+  "394673f8222519ae": "or paste an API key",
+  "6abe01667275d0ab": "Queue clear.",
+  "7f29049c25857579": ["Signed out of ", ["server"]],
+  "0462bb0803bc46c8": "Local",
+  "e6cda34a73899236": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Set up an MCP server",
+        "declined": "Declined to set up an MCP server",
+        "failed": "Failed to set up an MCP server",
+        "inProgress": "Setting up an MCP server",
+        "other": "Setting up an MCP server",
+        "stopped": "Stopped setting up an MCP server"
+      }
+    ]
+  ],
+  "6245b7bc0bbe2c25": "Read-aloud provider",
+  "8eacea665a81477b": "Not set up",
+  "3b7f35692d960ae2": "Unsupported",
+  "cd54512f1e4f9f95": "Machines waiting to join",
+  "5980af7915ca477f": "No speech model file was found at that path.",
+  "4af0894e3bf41cce": "Loading the run…",
+  "51963f5d0bd9ccdf": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Listed MCP servers",
+        "declined": "Declined to list MCP servers",
+        "failed": "Failed to list MCP servers",
+        "inProgress": "Listing MCP servers",
+        "other": "Listing MCP servers",
+        "stopped": "Stopped listing MCP servers"
+      }
+    ]
+  ],
+  "912fdb97fe4427d7": "Cancel speech generation",
+  "60886391b6fa0380": "This request's key does not match. Reject it.",
+  "a8ada2e08c85bfec": ["Finish at ", ["host"], ". This page updates when you are done."],
+  "dd4c9171aa1932db": "Context handed off",
+  "f5abe37d221769d7": "New group…",
+  "7c2012f984145017": "Create a task to start a new coding runtime in one of your connected projects.",
+  "7c9b0b2119661b39": "Enter the client ID you registered.",
+  "8aa9ad39cfb09049": "Relay is limiting agent activity updates from this environment.",
+  "7cdd2d273988c65d": "Token endpoint, if not on the issuer's address",
+  "96596a9c1cf43dcc": "Could not read aloud",
+  "e164e8883d084536": "Choose which links appear in the sidebar. Settings always stays visible. Saved on this device.",
+  "3706b4712aa54731": "Connect to this environment before pairing directly.",
+  "43c1f0f9ff920a00": "Client ID",
+  "8c7e8e15a62e2dea": "How T3 Code reaches it",
+  "6ae2c21c8ce9a9be": "pick a choice",
+  "fdf05ae83a79abfe": "This environment is no longer saved.",
+  "a0264063c718257f": "Pin",
+  "680804065f42e3a9": "Thread created",
+  "df44fd2648fe2216": "Runs on this machine; agents start it themselves.",
+  "5ab61492f25b40ff": [
+    [
+      "status",
+      "select",
+      {
+        "completed": "Removed an MCP server",
+        "declined": "Declined to remove an MCP server",
+        "failed": "Failed to remove an MCP server",
+        "inProgress": "Removing an MCP server",
+        "other": "Removing an MCP server",
+        "stopped": "Stopped removing an MCP server"
+      }
+    ]
+  ],
+  "724c25945d4c04d5": ["The configured ", ["name"], " binary is unavailable."],
+  "281d3070965b1ad3": "Read completed replies with the play button beside Copy. Hosted providers receive the response text through the selected environment; a local model runs on it.",
+  "7cf85962765685ae": "Downloaded once to the selected environment, which reads replies without the text leaving it.",
+  "e9a2106deb26d981": "Back to the list",
+  "6bc7d41e095831d3": "Show all",
+  "5238c68d252eb7bf": ["Install and manage ", ["name"], "."],
+  "1651b2b4470b3502": "Reading aloud",
+  "70cf445fcddd0a13": "Unpin",
+  "c684ff9c409fc8c0": "Client secret",
+  "ad7e13b5449c0e58": "Connect a ChatGPT account instead",
+  "84eb7b3d58c53952": "e.g. Rosewood",
+  "4a14ba73f6dafbae": "Install it and sign in. It takes about a minute.",
+  "f80b4b6d124f8863": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to set up ", ["count"], " MCP server"],
+        "other": ["Tried to set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "d36051f565e7adbe": "Could not download the model. Check the environment’s connection and disk space.",
+  "06b1ecea7b15828d": ["Read replies aloud with ", ["name"], "?"],
+  "82c3fa468dc6423c": [
+    "Connect to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " to continue."
+  ],
+  "4fb23f60717d69d3": "Plain HTTP",
+  "34bb5bc6948a02bf": [
+    "Could not load ",
+    [
+      "term",
+      "select",
+      {
+        "cr": "change request",
+        "mr": "merge request",
+        "other": "pull request"
+      }
+    ],
+    " activity"
+  ],
+  "7277ba8fdbec9bf4": "paired directly",
+  "da3538849237eff4": "Checking your sign-in…",
+  "93518930036bf744": "Thread forked",
+  "22ad648f364e866c": ["The ", ["company"], " model that reads replies aloud."],
+  "3b93e2367d454a12": "Code from OpenRouter",
+  "871c4d2ef9412bb1": "Servers from your agents' own configs. Adding one copies it to T3 Code without changing their files.",
+  "6824eba4ad58e35a": "Cancel word timing download",
+  "888e374f90f72c5c": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to check MCP servers ", ["count"], " time"],
+        "other": ["Tried to check MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "392aee0f679754d8": "You signed out of T3 Connect while pairing.",
+  "aef5df95b3f3c660": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Checked MCP servers ", ["count"], " time"],
+        "other": ["Checked MCP servers ", ["count"], " times"]
+      }
+    ]
+  ],
+  "5e392fe6184a9cfd": [["percent"], "% used"],
+  "d87189f4efe88d9a": "Try again in a moment.",
+  "78ae0b1006dcefe8": "No projects found",
+  "9e9790c111ff47b6": "This disk image uses APFS, which cannot be previewed yet.",
+  "4533c2667c3e567d": [
+    "Answered ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". The run goes on without you."
+  ],
+  "fafa2027faa4bc6f": "Installs with the official installer.",
+  "b8f689eb90bde889": "Enter the command that starts the server.",
+  "fa06965dfd9ea0d0": "Sign in with OpenRouter",
+  "68cefbce5ffdea09": ["Open ", ["host"]],
+  "50c4ca8304c74866": ["Couldn't remove ", ["server"]],
+  "b4ce3aedbbaf7da7": "Model",
+  "148cf2b3cf1dc68a": "Clipboard API is unavailable while copying the sign-in code.",
+  "dda722035074c27b": ["Step ", ["step"], " of ", ["total"]],
+  "77d412cf9a4857cc": "This disk image is encrypted.",
+  "1f04bb13e0cc55da": "Tool",
+  "9f273d9038db2df4": "Open again",
+  "dee784c753004b05": "Sign in to use it here.",
+  "ddb4eff81475fcdd": "Closed elsewhere",
+  "00d8e3b4b0df9b81": "Enter a value, or remove it.",
+  "97c5edf5963a188d": "List MCP servers",
+  "e5f0a740f34abf81": "open run",
+  "a8f1086a51ee475d": "Remove variable",
+  "e59a86a0ed250222": ["Enter it at ", ["host"]],
+  "6ab17ee6d574224b": "Filter runs",
+  "e9b9f9db57cc859f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Set up ", ["count"], " MCP server"],
+        "other": ["Set up ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "92ec6fee3f2afee1": "Sign in to T3 Connect before adding or rejecting a machine.",
+  "d26940b4c84bc412": "Could not pair directly",
+  "1d712cbfb1c36bc6": "Group name",
+  "8bc4b2121710b2ea": "Client registration",
+  "a50be788ea7f39dd": "This sheet has values beyond the previewed columns.",
+  "412211be51fc42c1": "The MCP gateway is off. Turn it on in Labs to use sign-ins here.",
+  "16686b85fec51704": "System voices",
+  "1b8bff3c6b607a41": [["completed"], "/", ["total"], " completed"],
+  "417e75621733422e": [["count"], " answered"],
+  "51084dc8b78ed141": [
+    "Write ",
+    {
+      "t": "code",
+      "i": 1,
+      "c": "${NAME}"
+    },
+    " to read a value from the environment's variables instead of saving it here."
+  ],
+  "db6a463e0ab588d4": ["Extracting ", ["name"], "."],
+  "2c50aed59a4f08c7": [["value"], "m"],
+  "a895ce2cca36dcc5": "Read-aloud models",
+  "f0636125267e255b": ["Couldn't sign out of ", ["server"]],
+  "4b1d10bc052bf149": "Loading threads...",
+  "53d86c6c1d6bd54c": "Add it only if the machine shows this code.",
+  "97f5396b2104de65": "Search voices",
+  "b4bd920198f2446f": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Removed ", ["count"], " MCP server"],
+        "other": ["Removed ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "40444c5493b45927": "The agent needs this sign-in to use the server. You'll finish it in your browser.",
+  "503855211a14e0ae": "Manual",
+  "4150fabf1c2ab1e0": "its controls",
+  "9f09c8b236bb151d": "This file is stored compressed and cannot be previewed.",
+  "d0f0ffdbc8828415": [
+    "Reported: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "i": 2,
+      "v": "v"
+    },
+    ", T3 Code",
+    " ",
+    {
+      "i": 3,
+      "v": "v"
+    }
+  ],
+  "3f6d72fd4277b411": "Add to group",
+  "b628f596e7e9e45d": "Update T3 Code on this environment to rename it.",
+  "9d8419ae066f8832": "Reorder",
+  "ee5ae0984a30bebf": "Loading machine requests timed out.",
+  "082d6b5048cbd8b4": "Use a terminal",
+  "6e273cbecdaed47a": [["count"], " waiting on you"],
+  "25a4a012dd886310": "This name is already used above.",
+  "c68e969fff89a16e": "This machine request was already handled.",
+  "b9a1b086b2f18ed6": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to remove ", ["count"], " MCP server"],
+        "other": ["Tried to remove ", ["count"], " MCP servers"]
+      }
+    ]
+  ],
+  "80a8c489bfe923f6": "Could not sign in.",
+  "92b3fd4692be3196": "This question was closed somewhere else, so nothing here can answer it. Press J for the next one.",
+  "ff20ebd6cbe36638": "All runs",
+  "4759a926847895e6": "This disk image contains more than 100,000 entries.",
+  "7e2c9d593ebbeb07": [["path"], " +", ["count"], " more"],
+  "bf25ea7a59cfa33d": "Needs you",
+  "5bd53cc3c8ecec50": "Loading environments",
+  "c89526a757823139": "This server cannot install it for you. Install it in a terminal here.",
+  "fafb84c35e1cd95d": "Newest first",
+  "17a26127d9e6c769": "Create group",
+  "de36e8073b449873": "cancel",
+  "a1b1ad7638c27b05": "The saved environment is offline. Check the URL or start the environment, then retry.",
+  "17cd422cc04c96ad": [["name"], " is low on memory"],
+  "47ad995f980033f7": "T3 Code already has a server with this name.",
+  "a033a865a7861bfe": ["Authenticated as ", ["account"], " · ", ["detail"]],
+  "68cb5aca87d53d1d": "beta mcp server gateway sign in oauth token claude codex connector proxy",
+  "33f61ceb98a7f91d": "Oldest first",
+  "67f766e89d72d0c8": "Ungroup threads",
+  "0c9ac171477867e2": "Your code",
+  "032890dd9de2a6a3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " more waits outside this filter."],
+        "other": [["count"], " more wait outside this filter."]
+      }
+    ]
+  ],
+  "66436082d2f0231b": ["Add ", ["server"], " to T3 Code"],
+  "0ac46648469c172c": [["used"], " / ", ["total"], " used (", ["percent"], "%)"],
+  "4d1ac47e59ac5c68": "Uses SSE, which T3 Code doesn't support.",
+  "2451a27fb2dd15e8": "No threads yet",
+  "f9365a94ba556723": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["label"], ", ", ["count"], " stack layer through #", ["number"]],
+        "other": [["label"], ", ", ["count"], " stack layers through #", ["number"]]
+      }
+    ]
+  ],
+  "7c3356f5c9b20257": "<1m",
+  "a5f1381358ff85c4": "Low on memory",
+  "10adc9b6e0f77f91": "back to the run",
+  "a76c815f75905b7c": ["Could not set connection pinned: ", ["cause"]],
+  "cf89c8609f7d9be1": "Questions",
+  "39194bef4bf64ce3": "hide show sidebar tabs pull requests issues usage",
+  "5104a3fd52b9baa2": ["Set up ", ["agent"]],
+  "dbf65348c52b51c2": [["count"], " machines are low on memory"],
+  "29dd981bf838aad1": "Only if the client has one",
+  "9af3044441db5f02": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Import ", ["count"], " project and its threads"],
+        "other": ["Import ", ["count"], " projects and their threads"]
+      }
+    ]
+  ],
+  "293d38ac52586556": "Couldn’t reach OpenRouter. Try again.",
+  "735721dc1728e03f": [
+    "API estimate excludes ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " unpriced records."
+  ],
+  "21e94917129d1ec8": "Added",
+  "54466884913fc9fd": "Rejecting the machine timed out.",
+  "efe351f7ec99eea8": "Could not read this response.",
+  "5925b078f4b29d31": "First time? Turn on device code sign-in in ChatGPT security settings.",
+  "2623428ac6566efa": [["count"], "h"],
+  "1739c231b22644c5": "This file is not UTF-8 text. Open it in another app to view its contents.",
+  "5ecf4ad2b003c0c6": "Keep open",
+  "be0b1613de92e6ea": [["count"], "m"],
+  "2645be659a9140fb": "Issuer, if not the server's own",
+  "f44a122983fb1952": "Update ready to install",
+  "4cfc9c05b5b568d7": "Other servers",
+  "5a91caa9e89d9378": "Definitions",
+  "945aec5c9eb93728": "Pause reading",
+  "dc6f407ba5e69d41": "Model memory",
+  "1894118c5ac15892": "Variable name",
+  "1513719fec2eab1c": "Signed in",
+  "4232ec1946495fe2": "Loading threads",
+  "5f35cdb6701a255d": "Automatic",
+  "1dc0940634d324a9": "Getting the sign-in page ready…",
+  "15ad1883cffd8252": ["The configured ", ["name"], " binary has not been checked."],
+  "eebf4c72cea52c81": "An empty value uses the provider’s default voice.",
+  "9df234c85ea4dd13": "Runs",
+  "effc8d20d853fff8": [
+    "This environment has no ",
+    ["company"],
+    " API key. Add one with the key button."
+  ],
+  "889c35cc22f62748": "MCP gateway",
+  "02157f2744ed96c4": "OpenRouter didn’t accept this sign-in. Sign in again.",
+  "43849f5989514f7f": "Set up your agents.",
+  "6793112a0a873441": "Manage key",
+  "fd9d8d170c75cbb5": "Failed to pin the environment.",
+  "dc634d8a4725cea7": "URL",
+  "507dc2d8e54de112": "Plain HTTP to another machine; T3 Code won't send it a sign-in. T3 Code still holds its sign-in.",
+  "6a2aa7285096e11d": [
+    "Replies you play are sent to ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " through",
+    " ",
+    {
+      "t": "strong",
+      "i": 2,
+      "c": {
+        "i": 3,
+        "v": "v"
+      }
+    },
+    ", which bills its API key. The key is shared with dictation."
+  ],
+  "b04d07a7e53f477b": "The OpenRouter model that transcribes your dictation.",
+  "64d07c90396d11ae": "Could not add the machine.",
+  "2f50aa20dc2b1bf0": "Thread groups",
+  "68175de4e6df4d1d": ["Remove ", ["server"], "?"],
+  "c363944848453019": ["Dismiss ", ["provider"], " setup"],
+  "38d0ce562f196c74": "Copy your code",
+  "2dcf064bdd98aea1": "Model memory status is unavailable.",
+  "3bcdb4aa83c99ebf": "Value",
+  "864ca44018ff0359": "Clear search history",
+  "e0f1789c4964d62c": "Address or command",
+  "7fb949a3145125c8": "Pairing…",
+  "f3de0e2fedbaace6": "Could not load this thread",
+  "baafd874834e2074": "Go to decision",
+  "d06020f3ae92e53d": [["host"], " shows a code when you finish. Paste it here."],
+  "b8cdfff5c128f754": "Reject",
+  "3fee85a44fb6e14e": "Could not load machine requests.",
+  "36fe056f9e13d36f": ["Unpin ", ["label"]],
+  "2dd1b3ac133792fd": ["Authenticated · ", ["detail"]],
+  "4836930a469c8a9c": "Failed to unpin the environment.",
+  "91c3bfc16eff1f65": "File search",
+  "94a0ee4100b8c7f5": ["Reinstall ", ["name"]],
+  "7a04546cd84a02fd": "The model reloads the next time you transcribe.",
+  "f12c220132c148da": "Reason (r). Goes with whichever answer you pick.",
+  "3c7e71927fd34fac": "Follows each spoken word exactly and starts reading right at the word you pick. Without it, the highlight is estimated. The model is for non-commercial use only.",
+  "6a33b3b66c6e7b3a": "Start again",
+  "4f9386d0bebc066a": ["More for ", ["server"]],
+  "eafabd7f251f7a5b": [
+    "New device signed in to ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environment"],
+        "other": [["count"], " environments"]
+      }
+    ]
+  ],
+  "f505b62311ba6476": "Other environments",
+  "9061c9db0c7c9863": "Rename group",
+  "929542200fbf35bf": "Filter",
+  "ac0e43322ffe0fa7": "Show servers from",
+  "c15e52da0ef2e91b": "Move to group…",
+  "b7a51955fca275ca": ["Cancel setup: ", ["agent"]],
+  "f7fb3d2fbe739eec": "Finish",
+  "1fd83569bffef27c": "Unsnooze",
+  "98ab3de98919a4ea": ["Could not verify ", ["provider"], ". ", ["detail"]],
+  "06159fe223ae0433": "Skip code blocks",
+  "66029954dc3532cb": "MCP servers",
+  "da71f3e542e592d1": "Preparing to read",
+  "7b87ecd5d1497d56": "the sign-in page",
+  "63b70a451c08e1aa": "back to the list",
+  "6c0859dc1af3b156": "Every agent gets it from T3 Code. The agent's own config stays as it is.",
+  "0bfd940ca0057c26": "scroll",
+  "261386581f512a13": "Speech provider",
+  "28b12cbfd2d8ff59": ["Download ", ["size"]],
+  "baeff3aad0343559": "Show command",
+  "4737b0dad5c901c7": ["Checking ", ["name"], "."],
+  "44ef83b3044fe629": "Failed to update the thread group",
+  "768276567a03861e": "Settle",
+  "c5f83d20a9dc96d6": "MCP servers apply to the whole environment. Select All projects to change them.",
+  "ce02217e83bceb77": "This disk image is damaged.",
+  "379879dcccc4b8de": "Install, sign in, paste a code.",
+  "95be9183d2878d55": "Stop preview",
+  "ed5a32eddd489a9d": "Waiting for the machine to connect",
+  "b46c8cabe10d10dc": "What the run did",
+  "f86e7e678621647e": "Could not add machine",
+  "afbadb4e8f9cf280": "Finish signing in on OpenRouter, then come back here.",
+  "42db5ac20ca78625": "No question matches the filter.",
+  "552e6bb504844616": "Loading projects and threads from the saved environment.",
+  "bc2de252931791fe": "Composer: Send and Go to Next Thread",
+  "d4efac8239be04b7": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Reconnecting ", ["count"], " environment"],
+        "other": ["Reconnecting ", ["count"], " environments"]
+      }
+    ]
+  ],
+  "6914a3bab90407f8": "Delete the word timing model",
+  "466fedece1f482ae": "Model",
+  "ce3e67b64d87bb9c": "Signing out…",
+  "46358e5ef2c56554": "Read-aloud model",
+  "263bbf1f89b24081": ["Installing · ", ["downloaded"], " of ", ["total"], " MB"],
+  "0275eb1124b6ad4a": "Up next",
+  "6bb4f61dd7ada5b5": "You're set.",
+  "4ffc7bec32e0b867": ["Navigation entries: ", ["enabled"], " of ", ["total"], " on"],
+  "c00323370f90cbca": ["Available. ", ["hint"]],
+  "dd34a9899eea60c4": "Settle group",
+  "2f27f3ecb9bf8c15": ["The environment could not issue a pairing code: ", ["cause"]],
+  "b8993e80e33c44b6": [
+    "Requested ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "476fd625ccf17b09": "No environments connected",
+  "c5425ea5ecdf5fcf": ["This opens ", ["host"], " in a new tab. Paste your code there."],
+  "d2186474e9a34805": "Server",
+  "41301931ddd142c7": [["used"], " of ", ["total"], " used, ", ["free"], " free"],
+  "515cd49a93147b17": "This device could not sign the pairing request.",
+  "e63d54d19bfab6c5": ["Removed ", ["server"]],
+  "885e0aee8c35a656": "Could not load speech models. Check the selected environment and provider configuration.",
+  "378baf0052fef265": [
+    ["free"],
+    " free across ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " disk"],
+        "other": [["count"], " disks"]
+      }
+    ]
+  ],
+  "3b1102df77761fb7": "Nothing here waits on you.",
+  "6e0ac92f285866e9": ["Not available on this server: ", ["hint"]],
+  "3945df5ce3096fc9": ["Sign out of ", ["server"]],
+  "acddde18cffaf642": "Move to group",
+  "a12ba629b93d7100": [["label"], " details"],
+  "fb86ececef091faa": ["Update this environment to manage ", ["name"], "."],
+  "ee5965c6551e270b": "Jump to current",
+  "5dcc608130058a91": "You can read this question but not answer it here.",
+  "dc7dde9e5aa8c55e": "Agents fail once the disk is full. Free space or remove unused worktrees.",
+  "9707bea3eb79cb1a": "Plain HTTP to another machine; T3 Code won't send it a sign-in.",
+  "98c3e3f0f7430d74": [["count"], " answered in this session. "],
+  "e1c877654d08f0ac": "Agents stop getting it from T3 Code.",
+  "86e96d05466345ab": "T3 Code registers a client itself when the server signs in with OAuth and allows it.",
+  "250b26e22ab65d29": [
+    "No matching active threads on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Threads on other environments can't be linked here."
+  ],
+  "b64bad46b0393fcc": "read the run",
+  "b8754f7527d78d38": "Agents stop getting it from T3 Code, and T3 Code signs out of it.",
+  "0b5843cf39b250c2": "Couldn't check your MCP servers",
+  "04d149d37bd64a45": [
+    "Not answered: ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Nothing changed; try again."
+  ],
+  "f43267cdde770d6a": "Assistant message",
+  "e68641b96cc3941d": [
+    "Seen from ",
+    {
+      "i": 1,
+      "v": "v"
+    }
+  ],
+  "8779da9f65deb1b4": "filter",
+  "5528dc2da8d80128": "Secret",
+  "06a8cac168bb5f7d": [
+    "No active threads on ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    ". Threads on other environments can't be linked here."
+  ],
+  "1678039af0cea7ea": "Kind of question",
+  "88e63f144acff25e": "Stop reading",
+  "6e6338dff630da85": [
+    "Answer ",
+    {
+      "i": 1,
+      "v": "v"
+    },
+    "? Press"
+  ],
+  "43940245d18474c4": "Open on the web",
+  "54fa0bbc8be95432": [["provider"], " is not set up on ", ["computer"]],
+  "0494da6b334ce1dc": [["count"], "d"],
+  "b9c52595a28114dd": "Could not install.",
+  "e383e5fef833243b": "Rename group",
+  "0470729a34dd357e": [
+    "Using ",
+    ["usage"],
+    " while this machine is low on memory. Stopping it helps the rest."
+  ],
+  "15cf1e5f6faf65ee": "No voice matches.",
+  "62f675cebd956a18": "Turned off",
+  "ec7b0cdfbad3781b": "Recent searches",
+  "afa0931235ed3081": "No MCP servers found",
+  "c870f332717d2183": "Could not sign in. Try again.",
+  "804788512db53b4b": ["Link ", ["target"]],
+  "3c5913885f50099a": "No run matches the filter.",
+  "36c7621ada1896ee": "Navigation entries",
+  "e97d4e7821636f8b": "Saved. Type to replace it.",
+  "ca238566fb4e2e4a": "Keyboard shortcuts",
+  "d3f471b112c784d1": "Filter questions",
+  "621b9cb6cfa5b290": "Pair directly",
+  "450a2adc716f74ab": "Keep this machine's related threads together in the sidebar, with threads from other projects and machines. Its agents can read and change groups. Turn it on for each machine. While off, its threads keep their groups but nothing shows them.",
+  "eb9a5eca00ab1289": "Set up an MCP server",
+  "5997d8db800cf069": "Enter the server's URL.",
+  "27b44316eab62b46": "Add server",
+  "6736fa884520a914": "Projects · after your first agent is ready",
+  "c8bac68c57d8335f": [
+    "Servers to",
+    " ",
+    {
+      "t": "span",
+      "i": 1,
+      "c": {
+        "i": 2,
+        "v": "v"
+      }
+    }
+  ],
+  "599789f783e8fee1": "No sign-in",
+  "a00650204a67f954": "Only an address T3 Connect found can be paired directly.",
+  "79a8700babd53540": "Already in T3 Code.",
+  "ad54b42fb39e5444": "move between controls",
+  "4591b4cd227d043e": "Installed · up next",
+  "45309e4e87cd56db": "Connecting to environment",
+  "8c4d63afc3ec27fc": "Running low on disk space",
+  "1f234f546c8cb9d5": "All workflows",
+  "91024f68f8908901": "No MCP servers",
+  "fca4fee455eb9f83": ["Installed · ", ["version"]],
+  "a5f0bcfda41e0b8c": "Resume reading",
+  "9eac33b5dfe37339": "Needs no sign-in. Every agent gets it.",
+  "53df0600313b6fc3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " run"],
+        "other": [["count"], " runs"]
+      }
+    ]
+  ],
+  "812f4df4864ba0f4": "Command",
+  "d5d3f2346f187a20": "Manage read-aloud key",
+  "5ede12d8455e7071": "Earlier work",
+  "cfb5a6c51e948b3f": "This link does not say which run this is from.",
+  "09699211838572a5": "Needs sign-in",
+  "327315889483ee44": "Play a short sample using the selected speech provider.",
+  "e5739bec88e46560": "Add an environment to load projects and start coding sessions.",
+  "ca1bdac0c5379462": ["Check ", ["server"], " again"],
+  "96a93da2b0cbb58c": "Open Labs",
+  "fab2b840662befd1": "back to the decision",
+  "a7ed9f047a895afc": "Skip code blocks when reading",
+  "6fc38d4f0413a5d5": "Too many machines are waiting for this address.",
+  "69b4919df47f81df": "Check the connection and try again.",
+  "152ac21fae301582": "import mcp servers claude codex grok cursor kiro antigravity config",
+  "d5ae1220fef464ca": "Use lowercase letters, digits, - and _, starting with a letter.",
+  "ed21071d64e5b294": "confirm",
+  "97f8c83ea826b655": "Could not unpin environment",
+  "b22081731a91c44d": [
+    ["results"],
+    "+ results in ",
+    ["files"],
+    " ",
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "file",
+        "other": "files"
+      }
+    ]
+  ],
+  "d45dc451f6f567a2": "Arrange",
+  "99176868269d7231": "More",
+  "173661b658bcef5b": ["Sign in to ", ["agent"]],
+  "2cf71d200399706e": [
+    "This opens ",
+    ["host"],
+    " in a new tab. Sign in with your account, then come back here."
+  ],
+  "5305bbc5e369b63b": ["Set up your agents on ", ["computer"], "."],
+  "d7bf7c4fdd617190": "Checking your MCP servers…",
+  "32f61b4fa30d9d3e": ["Sign in at ", ["host"]],
+  "b657e8b493467eb8": ["Reconnecting to ", ["environment"]],
+  "efe494823426a7f9": "Sign in again",
+  "71c234bec79ffadf": "Word timing",
+  "842e4cebfe93d23f": ["Code from ", ["host"]],
+  "7782481f5c90d8ae": "Questions waiting on you",
+  "df319c2f329d9589": "The run",
+  "3b7e02db063aee0c": [
+    {
+      "i": 1,
+      "v": "v"
+    },
+    " ",
+    {
+      "t": "span",
+      "i": 2,
+      "c": [
+        "via",
+        " ",
+        {
+          "i": 3,
+          "v": "v"
+        }
+      ]
+    }
+  ],
+  "1ed563e1ec14a8ef": "Pair this address so it keeps working without T3 Connect. The host lists this device under Sharing & access.",
+  "329513aa4f6f5551": "This disk image uses a compression format that cannot be previewed. Zlib and ADC images are supported.",
+  "dd2e77252c30ab9d": "No MCP servers configured on this environment."
 }

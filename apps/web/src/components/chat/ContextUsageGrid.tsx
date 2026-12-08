@@ -8,6 +8,7 @@ import { ChevronRightIcon } from "lucide-react";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 
+import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../../lib/contextWindow";
 import { cn } from "../../lib/utils";
 import { contextUsageQuery } from "../../state/contextUsage";
@@ -87,6 +88,7 @@ export function ContextUsageGrid({
   const m = useMessages();
   const gt = useGT();
   const locale = useLocale();
+  const formattingLocale = useFormattingLocale();
   const [highlighted, setHighlighted] = useState<string | null>(null);
   const categories = sortContextCategories(usage.categories);
   const cells = allocateContextCells(categories, usage.maxTokens);
@@ -156,7 +158,7 @@ export function ContextUsageGrid({
                   {label(category)}
                 </span>
                 <span className="tabular-nums text-foreground/80">
-                  {formatContextWindowTokens(category.tokens)}
+                  {formatContextWindowTokens(category.tokens, formattingLocale)}
                 </span>
                 <span className="w-9 text-end tabular-nums text-muted-foreground">
                   {percent(category.tokens)}
@@ -171,7 +173,7 @@ export function ContextUsageGrid({
                           {item.label}
                         </span>
                         <span className="tabular-nums text-muted-foreground">
-                          {formatContextWindowTokens(item.tokens)}
+                          {formatContextWindowTokens(item.tokens, formattingLocale)}
                         </span>
                       </li>
                     ))}

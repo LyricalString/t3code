@@ -219,13 +219,6 @@ describe("thread menu permissions", () => {
     await state.completed.promise;
     expect(state.effects).toEqual([]);
   });
-  it("writes a row label without the operate scope, since it is this machine's own view", async () => {
-    state.show.mockResolvedValue("color:red");
-    createMenu().openMenu(position);
-    await state.completed.promise;
-    expect(state.effects).toEqual(["color:red"]);
-  });
-
   it("does not write a phase tag without the operate scope", async () => {
     state.show.mockResolvedValue("phase:planning");
     createMenu().openMenu(position);
