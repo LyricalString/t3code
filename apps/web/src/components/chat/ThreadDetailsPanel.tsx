@@ -9,6 +9,7 @@ import type {
 
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
@@ -20,6 +21,9 @@ import { T } from "gt-react";
 import { useState, type ComponentProps, type ReactNode } from "react";
 import { ThreadDetailsCard } from "./ThreadDetailsCard";
 import { OpenInPicker } from "./OpenInPicker";
+import { ThreadDetailsCost } from "./ThreadDetailsCost";
+import { deriveThreadCostBreakdown } from "./threadCost.logic";
+import { useThreadTrace } from "./useThreadTrace";
 import { ThreadDetailsMachineLoad } from "./ThreadDetailsMachineLoad";
 import { ThreadAutomationsPanel } from "./ThreadAutomationsPanel";
 import { ThreadRelationshipsPanel } from "./ThreadRelationshipsControl";
@@ -67,6 +71,11 @@ interface ThreadDetailsPanelProps extends Pick<
   environmentId: EnvironmentId;
   threadId: ThreadId;
   projectId: ProjectId;
+  /** What the Cost section reads; absent in tests and for drafts. */
+  projection?: ThreadStructure | null;
+  workspaceRoot?: string | undefined;
+  /** Switches the workspace to Trace, whose cost measure reads the same spend. */
+  onOpenTrace?: (() => void) | undefined;
   worktreePath: string | null;
   isServerThread: boolean;
   draftId?: DraftId;
@@ -116,6 +125,17 @@ const scratchWorkspaceRootAtomFamily = Atom.family((environmentId: EnvironmentId
 export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   const visible = useClientSettings(resolveThreadDetailsVisibility);
   const order = useClientSettings(resolveThreadDetailsOrder);
+  // Cost and the lineage rows read one priced trace; with neither block shown there is nothing to price.
+  const { trace, childTraces } = useThreadTrace({
+    environmentId: props.environmentId,
+    projection: visible.cost || visible.lineage ? (props.projection ?? null) : null,
+    workspaceRoot: props.workspaceRoot,
+  });
+  const costBreakdown = deriveThreadCostBreakdown({
+    environmentId: props.environmentId,
+    trace,
+    childTraces,
+  });
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null);
   const t3File = useT3ProjectFileState(
     props.environmentId,
@@ -336,6 +356,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                 threadId={props.threadId}
                 showLineage={visible.lineage}
                 showSideChats={visible.sideChats}
+                costByThread={costBreakdown?.costByThread}
               />
             ) : null,
           tasks:
@@ -364,6 +385,13 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
                         onCompact: props.usage.onCompact,
                       },
                     })}
+              />
+            ) : null,
+          cost:
+            visible.cost && props.projection ? (
+              <ThreadDetailsCost
+                breakdown={costBreakdown}
+                onOpenTrace={props.isServerThread ? props.onOpenTrace : undefined}
               />
             ) : null,
           machineLoad: visible.machineLoad ? (

@@ -22948,7 +22948,23 @@
   ],
   "5b245cf7a6c88a3d": "own thread",
   "197b9350825945cc": [["count"], " tool calls"],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "63b8d456cd5bbb98": [["tokens"], " tokens have no known price and are left out of cost."],
+  "120eb06b162f0b8e": "This thread",
+  "08e561adc62a7e20": ["input ", ["tokens"]],
+  "a1452979cc506613": "Token usage appears as each model request finishes.",
+  "dea0c9480413d02d": [["count"], " model requests"],
+  "92bb661dd8304eee": ["cache ", ["tokens"]],
+  "3998c67c2898b9c5": "By model",
+  "b3f33778289bc6b4": ["output ", ["tokens"]],
+  "c3af09e40e4a9c7c": ["write ", ["tokens"]],
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " tokens"],
+  "557302853a6fc25b": ["Show all ", ["count"]],
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " tokens have no known price and are left out of cost. Set one on the Usage page."
+  ],
+  "63acce2f3905cee2": "Model requests",
+  "d4aad78150607df8": "Open in Trace"
 }

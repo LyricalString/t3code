@@ -23115,7 +23115,23 @@
     ["minutes"],
     "+ minuter utan något som körs."
   ],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "08e561adc62a7e20": ["indata ", ["tokens"]],
+  "63acce2f3905cee2": "Modellförfrågningar",
+  "120eb06b162f0b8e": "Den här tråden",
+  "63b8d456cd5bbb98": [["tokens"], " tokens har inget känt pris och lämnas utanför kostnaden."],
+  "dea0c9480413d02d": [["count"], " modellförfrågningar"],
+  "c3af09e40e4a9c7c": ["skrivning ", ["tokens"]],
+  "92bb661dd8304eee": ["cache ", ["tokens"]],
+  "b3f33778289bc6b4": ["utdata ", ["tokens"]],
+  "557302853a6fc25b": ["Visa alla ", ["count"]],
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " tokens"],
+  "3998c67c2898b9c5": "Per modell",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " tokens har inget känt pris och lämnas utanför kostnaden. Ange ett pris på sidan Användning."
+  ],
+  "a1452979cc506613": "Tokenanvändning visas när varje modellförfrågan är klar.",
+  "d4aad78150607df8": "Open in Trace"
 }

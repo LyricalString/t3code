@@ -30,6 +30,22 @@ function formatLocale(locale: string | undefined): string {
 }
 
 const numberFormatters = new Map<string, Intl.NumberFormat>();
+const preciseFormatters = new Map<string, Intl.NumberFormat>();
+
+// Whole cents round sub-cent turns to $0.00, so a breakdown stops adding up to its total.
+function preciseFormatter(locale: string): Intl.NumberFormat {
+  let formatter = preciseFormatters.get(locale);
+  if (formatter === undefined) {
+    formatter = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    });
+    preciseFormatters.set(locale, formatter);
+  }
+  return formatter;
+}
 
 function numberFormatter(locale: string, currency: boolean): Intl.NumberFormat {
   if (locale === "en-US") return currency ? getCurrencyFormatter() : getIntegerFormatter();
@@ -92,6 +108,11 @@ export function usageSourceMessages(
 
 export function formatUsd(value: number, locale?: string): string {
   return numberFormatter(formatLocale(locale), true).format(value);
+}
+
+/** USD down to 0.01¢, so sub-cent rows still add up to the total shown beside them. */
+export function formatUsdPrecise(value: number, locale?: string): string {
+  return preciseFormatter(formatLocale(locale)).format(value);
 }
 
 export function formatCount(value: number, locale?: string): string {

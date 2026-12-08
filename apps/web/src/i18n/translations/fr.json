@@ -23369,7 +23369,23 @@
     ["minutes"],
     "+ minutes sans aucune activité."
   ],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " tokens"],
+  "c3af09e40e4a9c7c": ["écriture ", ["tokens"]],
+  "557302853a6fc25b": ["Afficher les ", ["count"]],
+  "08e561adc62a7e20": ["entrée ", ["tokens"]],
+  "b3f33778289bc6b4": ["sortie ", ["tokens"]],
+  "3998c67c2898b9c5": "Par modèle",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " tokens n'ont pas de prix connu et sont exclus du coût. Définissez-en un sur la page Utilisation."
+  ],
+  "63acce2f3905cee2": "Requêtes au modèle",
+  "dea0c9480413d02d": [["count"], " requêtes au modèle"],
+  "92bb661dd8304eee": ["cache ", ["tokens"]],
+  "a1452979cc506613": "L'utilisation de tokens apparaît à la fin de chaque requête au modèle.",
+  "d4aad78150607df8": "Open in Trace",
+  "63b8d456cd5bbb98": [["tokens"], " tokens n'ont pas de prix connu et sont exclus du coût."],
+  "120eb06b162f0b8e": "Ce fil"
 }

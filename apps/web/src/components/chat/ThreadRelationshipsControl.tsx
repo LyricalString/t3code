@@ -45,6 +45,7 @@ import {
   type ThreadId,
 } from "@t3tools/contracts";
 import { deriveSubagentElapsedMs } from "@t3tools/shared/orchestrationTiming";
+import { formatUsdPrecise } from "@t3tools/shared/usageFormat";
 import { groupBy } from "effect/Array";
 import * as DateTime from "effect/DateTime";
 import { useNavigate, useRouter } from "@tanstack/react-router";
@@ -61,7 +62,7 @@ import {
   SquareIcon,
   UnplugIcon,
 } from "lucide-react";
-import { msg, T, useGT, useMessages, Var } from "gt-react";
+import { msg, T, useGT, useLocale, useMessages, Var } from "gt-react";
 import { memo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import type { MessageResolver } from "~/i18n/messages";
 
@@ -98,6 +99,7 @@ import { AgentElapsed } from "./AgentElapsed";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
+import { threadCostKey } from "./threadCost.logic";
 import { useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useStableCallback } from "../../hooks/useStableCallback";
 import { useOwnerWindow } from "../../lib/ownerWindow";
@@ -339,8 +341,10 @@ function RemoteSubagentRow(props: {
   readonly parentRef: ScopedThreadRef;
   readonly provider: ServerProvider | undefined;
   readonly anyInstanceBadge: boolean;
+  readonly costUsd: number | undefined;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
   const { remoteChild } = props.agent;
   const childRef = scopeThreadRef(remoteChild.environmentId, remoteChild.threadId);
@@ -415,6 +419,11 @@ function RemoteSubagentRow(props: {
                 threadRelationshipStatusLabel(status, m)
               )}
             </span>
+            {props.costUsd === undefined ? null : (
+              <span className="shrink-0 tabular-nums">
+                · {formatUsdPrecise(props.costUsd, locale)}
+              </span>
+            )}
           </span>
         </TooltipTrigger>
         <TooltipPopup side="left">
@@ -542,8 +551,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
   readonly threadId: ThreadId;
   readonly showLineage: boolean;
   readonly showSideChats: boolean;
+  /** What each delegated child thread has cost, keyed by `environmentId:threadId`. */
+  readonly costByThread?: ReadonlyMap<string, number> | undefined;
 }) {
   const gt = useGT();
+  const locale = useLocale();
   const m = useMessages();
   const ref = scopeThreadRef(props.environmentId, props.threadId);
   const projection = useQuietThreadProjection(ref)?.projection ?? null;
@@ -965,6 +977,11 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
     const failed = rowStatus === "failed" || rowStatus === "error";
     // A parked agent is idle but alive; it reads as waiting instead of its finished time.
     const parked = projectedAgent?.parked === true;
+    // A delegated child prices its own thread; native subagent work is inside this thread's cost.
+    const costUsd =
+      isSubagent && !isParent
+        ? props.costByThread?.get(threadCostKey(props.environmentId, threadId))
+        : undefined;
     const canStop =
       agent &&
       (agent.origin === "app_owned" ||
@@ -1072,6 +1089,13 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
             {threadRelationshipStatusLabel(parked ? "waiting" : rowStatus, m)}
           </span>
         ) : null}
+        {costUsd === undefined ? null : (
+          <span
+            className={`shrink-0 text-2xs font-normal tabular-nums text-muted-foreground/80 ${trailingVisibilityClass}`}
+          >
+            {formatUsdPrecise(costUsd, locale)}
+          </span>
+        )}
       </>
     );
     const relationshipLink = (
@@ -1310,6 +1334,12 @@ export const ThreadRelationshipsPanel = memo(function ThreadRelationshipsPanel(p
                         .get(row.remote.remoteChild.environmentId)
                         ?.find((entry) => entry.instanceId === row.remote.providerInstanceId)}
                       anyInstanceBadge={hasInstanceBadge(providerEntries)}
+                      costUsd={props.costByThread?.get(
+                        threadCostKey(
+                          row.remote.remoteChild.environmentId,
+                          row.remote.remoteChild.threadId,
+                        ),
+                      )}
                     />
                   ) : (
                     renderRelationshipRow(row)

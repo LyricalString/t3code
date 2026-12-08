@@ -23267,7 +23267,23 @@
     "+ minutos sem nada em execução."
   ],
   "0a5c2d1a03876bbb": "Turnos",
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "557302853a6fc25b": ["Mostrar todas as ", ["count"]],
+  "92bb661dd8304eee": ["cache ", ["tokens"]],
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " tokens não têm preço conhecido e ficam de fora do custo. Defina um na página Uso."
+  ],
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " tokens"],
+  "120eb06b162f0b8e": "Este thread",
+  "08e561adc62a7e20": ["entrada ", ["tokens"]],
+  "dea0c9480413d02d": [["count"], " solicitações ao modelo"],
+  "63b8d456cd5bbb98": [["tokens"], " tokens não têm preço conhecido e ficam de fora do custo."],
+  "63acce2f3905cee2": "Solicitações ao modelo",
+  "d4aad78150607df8": "Open in Trace",
+  "3998c67c2898b9c5": "Por modelo",
+  "c3af09e40e4a9c7c": ["gravação ", ["tokens"]],
+  "b3f33778289bc6b4": ["saída ", ["tokens"]],
+  "a1452979cc506613": "O uso de tokens aparece quando cada solicitação ao modelo termina."
 }

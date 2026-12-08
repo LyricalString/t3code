@@ -23260,7 +23260,26 @@
   "d557ac7cd4c83774": "coste contabilizado en este hilo",
   "5b245cf7a6c88a3d": "hilo propio",
   "197b9350825945cc": [["count"], " llamadas a herramientas"],
-  "d577646b89cff577": "Un modelo de este hilo no tiene precio conocido. Pon uno en la página de Uso para ver aquí el coste.",
   "a1c54a25b3495e6e": "Los turnos anteriores aún no están cargados, así que estos totales no los incluyen.",
-  "f000ac5c4163b5ff": "Cargar todos los turnos"
+  "f000ac5c4163b5ff": "Cargar todos los turnos",
+  "d4aad78150607df8": "Open in Trace",
+  "63acce2f3905cee2": "Solicitudes al modelo",
+  "3998c67c2898b9c5": "Por modelo",
+  "557302853a6fc25b": ["Mostrar ", ["count"]],
+  "b3f33778289bc6b4": ["salida ", ["tokens"]],
+  "92bb661dd8304eee": ["caché ", ["tokens"]],
+  "120eb06b162f0b8e": "Este hilo",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " tokens no tienen un precio conocido y quedan fuera del coste. Define uno en la página Uso."
+  ],
+  "c3af09e40e4a9c7c": ["escritura ", ["tokens"]],
+  "a1452979cc506613": "El uso de tokens aparece cuando termina cada solicitud al modelo.",
+  "63b8d456cd5bbb98": [
+    ["tokens"],
+    " tokens no tienen un precio conocido y quedan fuera del coste."
+  ],
+  "dea0c9480413d02d": [["count"], " solicitudes al modelo"],
+  "08e561adc62a7e20": ["entrada ", ["tokens"]],
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " tokens"]
 }

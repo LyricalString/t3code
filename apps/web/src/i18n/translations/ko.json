@@ -22072,7 +22072,23 @@
   "3d9a5f0a58c2fd27": "해당 스레드 열기",
   "b5f614ed7f2d1a48": [["count"], "개 턴 (내부에서 실행되는 서브 에이전트 포함)"],
   "83b8f556001de910": "누가 사용했나",
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "f000ac5c4163b5ff": "Load all turns",
-  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out."
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
+  "63b8d456cd5bbb98": [["tokens"], " 토큰은 알려진 가격이 없어 비용에서 제외됩니다."],
+  "3998c67c2898b9c5": "모델별",
+  "92bb661dd8304eee": ["캐시 ", ["tokens"]],
+  "08e561adc62a7e20": ["입력 ", ["tokens"]],
+  "b3f33778289bc6b4": ["출력 ", ["tokens"]],
+  "a1452979cc506613": "토큰 사용량은 각 모델 요청이 끝날 때 표시됩니다.",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " 토큰은 알려진 가격이 없어 비용에서 제외됩니다. 사용량 페이지에서 가격을 설정하세요."
+  ],
+  "d4aad78150607df8": "Open in Trace",
+  "dea0c9480413d02d": [["count"], "개의 모델 요청"],
+  "120eb06b162f0b8e": "이 스레드",
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " 토큰"],
+  "c3af09e40e4a9c7c": ["쓰기 ", ["tokens"]],
+  "63acce2f3905cee2": "모델 요청",
+  "557302853a6fc25b": ["모두 표시(", ["count"], ")"]
 }

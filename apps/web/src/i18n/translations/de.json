@@ -23325,7 +23325,26 @@
   "4c84cd74424b2bd1": [["count"], " delegiert"],
   "0e507e7f95ddc7b4": ["+", ["quiet"], " Leerlauf"],
   "3c63587958996e37": "in diesem Thread",
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "dea0c9480413d02d": [["count"], " Modellanfragen"],
+  "08e561adc62a7e20": ["Eingabe ", ["tokens"]],
+  "3998c67c2898b9c5": "Nach Modell",
+  "c3af09e40e4a9c7c": ["Schreiben ", ["tokens"]],
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " Tokens"],
+  "63b8d456cd5bbb98": [
+    ["tokens"],
+    " Tokens haben keinen bekannten Preis und zählen nicht zur Kostensumme."
+  ],
+  "a1452979cc506613": "Der Tokenverbrauch erscheint, sobald eine Modellanfrage abgeschlossen ist.",
+  "63acce2f3905cee2": "Modellanfragen",
+  "120eb06b162f0b8e": "Dieser Thread",
+  "92bb661dd8304eee": ["Cache ", ["tokens"]],
+  "b3f33778289bc6b4": ["Ausgabe ", ["tokens"]],
+  "d4aad78150607df8": "Open in Trace",
+  "557302853a6fc25b": ["Alle ", ["count"], " anzeigen"],
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " Tokens haben keinen bekannten Preis und zählen nicht zur Kostensumme. Lege einen Preis auf der Seite Nutzung fest."
+  ]
 }

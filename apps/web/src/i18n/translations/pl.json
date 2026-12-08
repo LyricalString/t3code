@@ -24948,7 +24948,23 @@
   "d557ac7cd4c83774": "koszt liczony w tym wątku",
   "afb71063a3b87911": [["quiet"], " bezczynności zwinięto"],
   "f0af37b151870f35": [["count"], " kroków w ", ["kinds"], " rodzajach"],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " tokenów nie ma znanej ceny i nie są wliczane do kosztu. Ustaw cenę na stronie Użycie."
+  ],
+  "92bb661dd8304eee": ["pamięć podręczna ", ["tokens"]],
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " tokenów"],
+  "63acce2f3905cee2": "Żądania modelu",
+  "c3af09e40e4a9c7c": ["zapis ", ["tokens"]],
+  "a1452979cc506613": "Użycie tokenów pojawia się po zakończeniu każdego żądania modelu.",
+  "dea0c9480413d02d": [["count"], " żądań modelu"],
+  "08e561adc62a7e20": ["wejście ", ["tokens"]],
+  "3998c67c2898b9c5": "Według modelu",
+  "d4aad78150607df8": "Open in Trace",
+  "b3f33778289bc6b4": ["wyjście ", ["tokens"]],
+  "63b8d456cd5bbb98": [["tokens"], " tokenów nie ma znanej ceny i nie są wliczane do kosztu."],
+  "557302853a6fc25b": ["Pokaż wszystkie (", ["count"], ")"],
+  "120eb06b162f0b8e": "Ten wątek"
 }

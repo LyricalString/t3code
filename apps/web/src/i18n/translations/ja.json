@@ -22234,7 +22234,23 @@
   "b5f614ed7f2d1a48": [["count"], " ターン（内部で実行されるサブエージェントを含む）"],
   "7618c9dabf2a58ae": [["count"], " 種類をさらに表示、", ["time"]],
   "f0af37b151870f35": [["count"], " ステップ（", ["kinds"], " 種類）"],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "f000ac5c4163b5ff": "Load all turns",
-  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out."
+  "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
+  "63b8d456cd5bbb98": [["tokens"], " トークンは価格が不明なため、コストに含まれていません。"],
+  "dea0c9480413d02d": [["count"], " 件のモデルリクエスト"],
+  "557302853a6fc25b": ["すべて表示（", ["count"], "件）"],
+  "d4aad78150607df8": "Open in Trace",
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " トークン"],
+  "c3af09e40e4a9c7c": ["書き込み ", ["tokens"]],
+  "120eb06b162f0b8e": "このスレッド",
+  "a1452979cc506613": "トークン使用量は、各モデルリクエストの完了時に表示されます。",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " トークンは価格が不明なため、コストに含まれていません。使用量ページで価格を設定してください。"
+  ],
+  "b3f33778289bc6b4": ["出力 ", ["tokens"]],
+  "63acce2f3905cee2": "モデルリクエスト",
+  "08e561adc62a7e20": ["入力 ", ["tokens"]],
+  "3998c67c2898b9c5": "モデル別",
+  "92bb661dd8304eee": ["キャッシュ ", ["tokens"]]
 }

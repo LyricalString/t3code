@@ -21690,7 +21690,23 @@
   "0e507e7f95ddc7b4": ["+", ["quiet"], " 空闲"],
   "9a15eada14cc8aa4": "活跃时间",
   "197b9350825945cc": [["count"], " 次工具调用"],
-  "d577646b89cff577": "A model in this thread has no known price. Set one on the Usage page to see cost here.",
   "a1c54a25b3495e6e": "Earlier turns aren't loaded yet, so these totals leave them out.",
-  "f000ac5c4163b5ff": "Load all turns"
+  "f000ac5c4163b5ff": "Load all turns",
+  "c3af09e40e4a9c7c": ["写入 ", ["tokens"]],
+  "120eb06b162f0b8e": "此线程",
+  "f5017a40fe1c6780": [["count"], " · ", ["tokens"], " 个 token"],
+  "b3f33778289bc6b4": ["输出 ", ["tokens"]],
+  "a1452979cc506613": "每个模型请求完成后会显示 token 用量。",
+  "7bc9fe95f052e9af": [
+    ["tokens"],
+    " 个 token 没有已知价格，因此未计入费用。请在“用量”页面设置价格。"
+  ],
+  "92bb661dd8304eee": ["缓存 ", ["tokens"]],
+  "3998c67c2898b9c5": "按模型",
+  "dea0c9480413d02d": [["count"], " 次模型请求"],
+  "557302853a6fc25b": ["显示全部 ", ["count"]],
+  "08e561adc62a7e20": ["输入 ", ["tokens"]],
+  "d4aad78150607df8": "Open in Trace",
+  "63b8d456cd5bbb98": [["tokens"], " 个 token 没有已知价格，因此未计入费用。"],
+  "63acce2f3905cee2": "模型请求"
 }
