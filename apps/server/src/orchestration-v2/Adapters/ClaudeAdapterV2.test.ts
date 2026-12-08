@@ -7691,21 +7691,45 @@ describe("ClaudeAdapterV2 background wake turns", () => {
         const completed = harness.events.findLast(
           (event) => event.type === "provider_turn.updated",
         );
-        assert.deepEqual(
+        const usage =
           completed?.type === "provider_turn.updated"
             ? completed.providerTurn.turnTokenUsage
-            : undefined,
-          {
-            usageScope: "main_agent",
-            usageStatus: queryExits ? "partial" : "complete",
-            hasSubagents: false,
-            inputTokens: queryExits ? 3100 : 603 + 2847 + 11455,
-            outputTokens: queryExits ? 40 : 46,
-            cachedInputTokens: queryExits ? 2000 : 11455,
-            cacheCreationTokens: queryExits ? 500 : 2847,
-            ...(queryExits ? {} : { models: ["claude-sonnet-4-6"] }),
-          },
-        );
+            : undefined;
+        const { requests, ...usageWithoutRequests } = usage ?? {};
+        assert.deepEqual(usageWithoutRequests, {
+          usageScope: "main_agent",
+          usageStatus: queryExits ? "partial" : "complete",
+          hasSubagents: false,
+          inputTokens: queryExits ? 3100 : 603 + 2847 + 11455,
+          outputTokens: queryExits ? 40 : 46,
+          cachedInputTokens: queryExits ? 2000 : 11455,
+          cacheCreationTokens: queryExits ? 500 : 2847,
+          ...(queryExits ? {} : { models: ["claude-sonnet-4-6"] }),
+        });
+        if (!queryExits) {
+          assert.deepEqual(
+            requests?.map((request) => ({
+              id: request.id,
+              model: request.model,
+              inputTokens: request.inputTokens,
+              outputTokens: request.outputTokens,
+            })),
+            [
+              {
+                id: "msg_00000000-0000-4000-8000-000000000900",
+                model: "claude-sonnet-4-6",
+                inputTokens: 1,
+                outputTokens: 1,
+              },
+              {
+                id: "msg_00000000-0000-4000-8000-000000000107",
+                model: "claude-sonnet-4-6",
+                inputTokens: 1,
+                outputTokens: 1,
+              },
+            ],
+          );
+        }
       }
       assert.lengthOf(harness.terminalEvents(), 1);
     }).pipe(
