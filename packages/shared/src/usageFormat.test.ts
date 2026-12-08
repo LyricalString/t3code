@@ -3,11 +3,16 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { UsageSource } from "@t3tools/contracts/usage";
 
 import {
+  formatDateTimeShort,
+  formatHourShort,
+  formatPercent,
   formatRelativeHourShort,
   formatTokens,
+  formatUsdPrecise,
   makeWindow,
   usageSourceMessages,
 } from "./usageFormat.ts";
+import { usageSourceMessages as localizedUsageSourceMessages } from "./usageFormatCopy.ts";
 
 function malformedSource(count: number, overrides: Partial<UsageSource> = {}): UsageSource {
   return {
@@ -96,5 +101,42 @@ describe("hourly usage formatting", () => {
     expect(window.resolution).toBe("hour");
     expect(window.sinceTime).toBe("2026-08-10T12:37:00.000Z");
     expect(window.untilTime).toBe("2026-08-11T12:37:00.000Z");
+  });
+});
+
+describe("precise cost formatting", () => {
+  it("keeps sub-cent costs readable and still summable", () => {
+    expect(formatUsdPrecise(0.0055)).toBe("$0.0055");
+    expect(formatUsdPrecise(0.0106)).toBe("$0.0106");
+    // Whole cents stay short, without trailing zeros.
+    expect(formatUsdPrecise(0.5)).toBe("$0.50");
+    expect(formatUsdPrecise(12.3)).toBe("$12.30");
+  });
+});
+
+describe("percent formatting", () => {
+  it("keeps a share short of the whole below 100%", () => {
+    expect(formatPercent(0.9996)).toBe(">99.9%");
+    expect(formatPercent(0.999)).toBe("99.9%");
+    expect(formatPercent(1)).toBe("100.0%");
+  });
+});
+
+describe("token formatting", () => {
+  it("moves to the next unit when rounding reaches it", () => {
+    expect(formatTokens(999_999)).toBe("1M");
+    expect(formatTokens(999_999_999)).toBe("1B");
+    expect(formatTokens(-999_999)).toBe("-1M");
+  });
+});
+
+describe("localized usage source messages", () => {
+  it("uses singular and plural copy for skipped malformed records", () => {
+    expect(localizedUsageSourceMessages([malformedSource(1)])).toEqual([
+      "1 malformed or inconsistent usage record was skipped; usage may be incomplete.",
+    ]);
+    expect(localizedUsageSourceMessages([malformedSource(2)])).toEqual([
+      "2 malformed or inconsistent usage records were skipped; usage may be incomplete.",
+    ]);
   });
 });

@@ -13,6 +13,7 @@ import {
   type OrchestrationV2RunAttempt,
   type OrchestrationV2Subagent,
   type OrchestrationV2TurnItem,
+  type TurnRequestTokenUsage,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
@@ -143,7 +144,17 @@ function makeProviderTurn(input: {
   readonly outputTokens?: number;
   readonly cachedInputTokens?: number;
   readonly usedTokens?: number;
+  readonly status?: OrchestrationV2ProviderTurn["status"];
+  readonly usageStatus?: "complete" | "partial" | "unavailable";
+  readonly models?: readonly string[];
+  readonly requests?: readonly TurnRequestTokenUsage[];
 }): OrchestrationV2ProviderTurn {
+  const common = {
+    usageScope: "main_agent" as const,
+    hasSubagents: false,
+    ...(input.models === undefined ? {} : { models: [...input.models] }),
+    ...(input.requests === undefined ? {} : { requests: [...input.requests] }),
+  };
   return {
     id: ProviderTurnId.make(input.id),
     providerThreadId: PROVIDER_THREAD,
@@ -151,19 +162,21 @@ function makeProviderTurn(input: {
     runAttemptId: RunAttemptId.make(`attempt-${input.runId}`),
     nativeTurnRef: null,
     ordinal: input.ordinal,
-    status: "completed",
+    status: input.status ?? "completed",
     startedAt: null,
     completedAt: null,
-    turnTokenUsage: {
-      usageScope: "main_agent",
-      usageStatus: "complete",
-      inputTokens: input.inputTokens ?? 0,
-      outputTokens: input.outputTokens ?? 0,
-      ...(input.cachedInputTokens === undefined
-        ? {}
-        : { cachedInputTokens: input.cachedInputTokens }),
-      hasSubagents: false,
-    },
+    turnTokenUsage:
+      input.usageStatus === "unavailable"
+        ? { ...common, usageStatus: "unavailable" as const }
+        : {
+            ...common,
+            usageStatus: input.usageStatus ?? ("complete" as const),
+            inputTokens: input.inputTokens ?? 0,
+            outputTokens: input.outputTokens ?? 0,
+            ...(input.cachedInputTokens === undefined
+              ? {}
+              : { cachedInputTokens: input.cachedInputTokens }),
+          },
     ...(input.usedTokens === undefined
       ? {}
       : { tokenUsage: { usedTokens: input.usedTokens, updatedAt: at("2026-01-01T00:00:00Z") } }),
@@ -417,6 +430,147 @@ describe("deriveThreadTrace", () => {
     expect(deriveThreadTrace(projection, NOW, undefined, {}).costUsd).toBeNull();
   });
 
+  it("splits a mixed-model thread by each turn's model requests", () => {
+    const projection = makeProjection({
+      runs: [
+        makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" }),
+        makeRun({ id: "run-2", ordinal: 2, startedAt: "2026-01-01T00:01:00Z" }),
+      ],
+      items: [userMessage("run-1", "One"), userMessage("run-2", "Two")],
+      providerTurns: [
+        makeProviderTurn({
+          id: "turn-1",
+          runId: "run-1",
+          ordinal: 1,
+          inputTokens: 1_500,
+          cachedInputTokens: 500,
+          outputTokens: 100,
+          models: ["deepseek-4-1-flash-1017"],
+          requests: [
+            {
+              id: "req-1",
+              model: "deepseek-4-1-flash-1017",
+              inputTokens: 1_000,
+              cachedInputTokens: 500,
+              outputTokens: 100,
+            },
+          ],
+        }),
+        makeProviderTurn({
+          id: "turn-2",
+          runId: "run-2",
+          ordinal: 2,
+          inputTokens: 200,
+          outputTokens: 50,
+          models: ["claude-opus-5-5"],
+          requests: [
+            {
+              id: "req-2",
+              model: "claude-opus-5-5",
+              inputTokens: 200,
+              outputTokens: 50,
+            },
+          ],
+        }),
+      ],
+    });
+    const prices = {
+      "deepseek-4-1-flash-1017": {
+        inputCostPerMillionTokens: 0.1,
+        outputCostPerMillionTokens: 0.2,
+        cacheReadCostPerMillionTokens: 0.01,
+      },
+      "claude-opus-5-5": {
+        inputCostPerMillionTokens: 1,
+        outputCostPerMillionTokens: 2,
+      },
+    };
+
+    const trace = deriveThreadTrace(projection, NOW, undefined, prices);
+
+    expect(trace.models.map((model) => model.model)).toEqual([
+      "deepseek-4-1-flash-1017",
+      "claude-opus-5-5",
+    ]);
+    expect(trace.models.map((model) => model.tokens)).toEqual([1_600, 250]);
+    expect(trace.models[0]?.costUsd).toBeCloseTo((1_000 * 0.1 + 500 * 0.01 + 100 * 0.2) / 1e6, 12);
+    expect(trace.models[1]?.costUsd).toBeCloseTo((200 * 1 + 50 * 2) / 1e6, 12);
+    expect(trace.requestCount).toBe(2);
+    const turn = trace.rows.find((row) => row.id === "run:run-1");
+    expect(turn?.requests?.map((request) => request.id)).toEqual(["req-1"]);
+    expect(turn?.requests?.[0]?.costUsd).toBeCloseTo(
+      (1_000 * 0.1 + 500 * 0.01 + 100 * 0.2) / 1e6,
+      12,
+    );
+  });
+
+  it("keeps unpriced tokens out of cost without hiding the priced models", () => {
+    const projection = makeProjection({
+      runs: [
+        makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" }),
+        makeRun({ id: "run-2", ordinal: 2, startedAt: "2026-01-01T00:01:00Z" }),
+      ],
+      items: [userMessage("run-1", "One"), userMessage("run-2", "Two")],
+      providerTurns: [
+        makeProviderTurn({
+          id: "turn-1",
+          runId: "run-1",
+          ordinal: 1,
+          inputTokens: 1_000,
+          outputTokens: 100,
+          models: ["priced-model"],
+        }),
+        makeProviderTurn({
+          id: "turn-2",
+          runId: "run-2",
+          ordinal: 2,
+          inputTokens: 2_000,
+          outputTokens: 200,
+          models: ["unpriced-model"],
+        }),
+      ],
+    });
+    const prices = {
+      "priced-model": {
+        inputCostPerMillionTokens: 1,
+        outputCostPerMillionTokens: 2,
+      },
+    };
+
+    const trace = deriveThreadTrace(projection, NOW, undefined, prices);
+
+    expect(trace.costUsd).toBeCloseTo((1_000 * 1 + 100 * 2) / 1e6, 12);
+    expect(trace.unpricedTokens).toBe(2_200);
+    expect(trace.models.find((model) => model.model === "unpriced-model")?.costUsd).toBeNull();
+    expect(trace.tokens).toBe(3_300);
+  });
+
+  it("falls back to request totals when the provider reports no turn usage", () => {
+    const trace = deriveThreadTrace(
+      makeProjection({
+        runs: [makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" })],
+        items: [userMessage("run-1", "One")],
+        providerTurns: [
+          makeProviderTurn({
+            id: "turn-1",
+            runId: "run-1",
+            ordinal: 1,
+            usageStatus: "unavailable",
+            requests: [
+              { id: "req-1", model: "some-model", inputTokens: 500, outputTokens: 50 },
+              { id: "req-2", model: "some-model", inputTokens: 700, outputTokens: 70 },
+            ],
+          }),
+        ],
+      }),
+      NOW,
+    );
+
+    expect(trace.tokens).toBe(1_320);
+    expect(trace.requestCount).toBe(2);
+    expect(trace.rows[0]?.tokens).toBe(1_320);
+  });
+
   it("leaves tokens unknown when the provider reports none", () => {
     const trace = deriveThreadTrace(
       makeProjection({
@@ -549,6 +703,8 @@ function row(input: Partial<TraceRow> & Pick<TraceRow, "id">): TraceRow {
     costUsd: null,
     usage: null,
     costParts: null,
+    requests: null,
+    unpricedTokens: 0,
     timeParts: null,
     input: null,
     output: null,

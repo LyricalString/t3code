@@ -4851,6 +4851,9 @@ export default function ChatView(props: ChatViewProps) {
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}
                   projectId={detailsProjectId}
+                  projection={serverProjection}
+                  workspaceRoot={activeWorkspaceRoot}
+                  onOpenTrace={() => setThreadViewStable("trace")}
                   worktreePath={detailsWorktreePath}
                   isServerThread={isServerThread}
                   {...(draftId ? { draftId } : {})}
