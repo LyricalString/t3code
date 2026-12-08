@@ -1,4 +1,3 @@
-import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import type {
   EnvironmentId,
@@ -7,39 +6,29 @@ import type {
   ThreadId,
 } from "@t3tools/contracts";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
-import { formatPercent, formatTokens, formatUsd } from "@t3tools/shared/usageFormat";
+import { formatPercent, formatTokens, formatUsdPrecise } from "@t3tools/shared/usageFormat";
 import { T, msg, useGT, useLocale, useMessages, type Msg } from "gt-react";
 import { ChevronRightIcon } from "lucide-react";
-import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import {
-  useThreadHistory,
-  useThreadStructures,
-  useThreadVisibleTurnItems,
-} from "../../state/entities";
+import { useThreadHistory, useThreadVisibleTurnItems } from "../../state/entities";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
-import { modelPricesQuery } from "../../state/modelPrices";
-import { useEnvironmentQuery } from "../../state/query";
-import { serverEnvironment } from "../../state/server";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { buildThreadRouteParams } from "../../threadRoutes";
 import { Button } from "../ui/button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
+import { roundCostUsd } from "./threadCost.logic";
 import {
-  deriveThreadTrace,
   distinctLabels,
   foldedAxis,
   IDLE_GAP_MS,
   isFailedStatus,
-  traceProjectionIsLive,
   traceSinks,
   majorSinks,
-  traceModels,
   turnLanes,
   type FoldedAxis,
   type TraceCategory,
@@ -48,12 +37,12 @@ import {
   type TraceUsageParts,
   type ThreadTrace,
 } from "./threadTrace.logic";
+import { useThreadTrace } from "./useThreadTrace";
 
-const neverSubscribe = () => () => {};
-const serverSnapshot = () => 0;
 const AGENT_SINKS = 5;
 const SINK_PAGE = 8;
 const SINK_STEPS = 10;
+const REQUEST_PAGE = 40;
 
 const STATUS_LABELS = {
   preparing: msg({ context: "a turn that is setting up" })`Preparing`,
@@ -230,59 +219,12 @@ export function ThreadTracePanel({
   const gt = useGT();
   const resolve = useMessages();
   const locale = useLocale();
-  // Only delegated children have runs of their own; follow-ups reuse one child thread.
-  const childRefs = [
-    ...new Map(
-      (projection?.subagents ?? []).flatMap((agent) => {
-        if (agent.origin !== "app_owned") return [];
-        const ref = agent.remoteChild
-          ? scopeThreadRef(agent.remoteChild.environmentId, agent.remoteChild.threadId)
-          : agent.childThreadId
-            ? scopeThreadRef(environmentId, agent.childThreadId)
-            : null;
-        return ref ? [[`${ref.environmentId}:${ref.threadId}`, ref] as const] : [];
-      }),
-    ).values(),
-  ];
-  const childStructures = useThreadStructures(childRefs);
-  const live =
-    projection !== null &&
-    (traceProjectionIsLive(projection) ||
-      childStructures.some((child) => child.projection && traceProjectionIsLive(child.projection)));
-  const tick = useSyncExternalStore(
-    live ? secondTick.subscribe : neverSubscribe,
-    secondTick.getSnapshot,
-    serverSnapshot,
-  );
-  const nowMs = toServerClock(environmentId, tick);
-  const overrides =
-    useAtomValue(serverEnvironment.settingsValueAtom(environmentId))?.usagePriceOverrides ?? null;
-  const models = traceModels(
-    [projection, ...childStructures.map((child) => child.projection)].filter(
-      (each) => each !== null,
-    ),
-  );
-  // Servers without this query leave only the user's own prices.
-  const published = useEnvironmentQuery(
-    models.length === 0 ? null : modelPricesQuery({ environmentId, input: { models } }),
-  ).data;
-  const prices = published === null && overrides === null ? null : { ...published, ...overrides };
-  const children = new Map(
-    childStructures.flatMap((child) =>
-      child.projection === null || child.projection.runs.length === 0
-        ? []
-        : [
-            [
-              child.threadId as string,
-              deriveThreadTrace(child.projection, nowMs, resolve, prices, workspaceRoot),
-            ] as const,
-          ],
-    ),
-  );
-  const trace =
-    projection === null
-      ? null
-      : deriveThreadTrace(projection, nowMs, resolve, prices, workspaceRoot, children);
+  const { trace } = useThreadTrace({
+    environmentId,
+    projection,
+    workspaceRoot,
+    tick: true,
+  });
   const history = useThreadHistory(threadRef);
   const loadEarlier = useAtomCommand(threadEnvironment.loadEarlierHistory, {
     label: "load earlier thread history",
@@ -348,7 +290,7 @@ export function ThreadTracePanel({
         ? formatDuration(value, resolve)
         : which === "tokens"
           ? formatTokens(value)
-          : formatUsd(value, locale);
+          : formatUsdPrecise(value, locale);
   // A child thread's spend counts once, however many tasks were sent to it.
   const delegated = [
     ...new Map(
@@ -363,7 +305,10 @@ export function ThreadTracePanel({
     values.some((value) => value !== null)
       ? values.reduce<number>((sum, value) => sum + (value ?? 0), 0)
       : null;
-  const totalCost = sumKnown([trace.costUsd, ...delegated.map((agent) => agent.costUsd)]);
+  // Round each part first, so the total matches the rows printed beneath it.
+  const roundedCost = (value: number | null) => (value === null ? null : roundCostUsd(value));
+  const ownCost = roundedCost(trace.costUsd);
+  const totalCost = sumKnown([ownCost, ...delegated.map((agent) => roundedCost(agent.costUsd))]);
   const totalTokens = sumKnown([trace.tokens, ...delegated.map((agent) => agent.tokens)]);
   const quietMs = trace.durationMs - trace.activeMs;
 
@@ -413,9 +358,12 @@ export function ThreadTracePanel({
                 ? gt`+${{ quiet: formatDuration(roundQuiet(quietMs), resolve) }} quiet`
                 : null}
             </Stat>
-            <Stat label={gt`Cost`} value={totalCost === null ? "-" : formatUsd(totalCost, locale)}>
-              {delegated.length > 0 && totalCost !== null && trace.costUsd !== null
-                ? gt`${{ own: formatUsd(trace.costUsd, locale) }} here`
+            <Stat
+              label={gt`Cost`}
+              value={totalCost === null ? "-" : formatUsdPrecise(totalCost, locale)}
+            >
+              {delegated.length > 0 && totalCost !== null && ownCost !== null
+                ? gt`${{ own: formatUsdPrecise(ownCost, locale) }} here`
                 : null}
             </Stat>
             <Stat
@@ -473,6 +421,8 @@ export function ThreadTracePanel({
               </ul>
             </section>
           ) : null}
+
+          <ByModelSection trace={trace} locale={locale} />
 
           <AgentsSection
             trace={trace}
@@ -563,6 +513,7 @@ export function ThreadTracePanel({
                   </button>
                   {open ? (
                     <TurnWaterfall
+                      turn={turn}
                       steps={direct}
                       axis={axis}
                       selectedId={selectedId}
@@ -624,12 +575,16 @@ function MeasureNote({
   if (measure === "tokens" && trace.tokens === null) {
     return (
       <p className="min-w-0 text-2xs text-muted-foreground">
-        <T>This provider doesn't report token usage for its turns.</T>
+        {trace.live ? (
+          <T>Token usage appears as each model request finishes.</T>
+        ) : (
+          <T>This provider doesn't report token usage for its turns.</T>
+        )}
       </p>
     );
   }
-  if (measure !== "cost" || trace.costUsd !== null) return null;
-  if (trace.reportedCost !== null) {
+  if (measure !== "cost") return null;
+  if (trace.costUsd === null && trace.reportedCost !== null) {
     return (
       <p className="min-w-0 text-2xs text-muted-foreground">
         <T>
@@ -638,22 +593,90 @@ function MeasureNote({
         </T>{" "}
         <span className="font-medium text-foreground tabular-nums">
           {trace.reportedCost.currency === "USD"
-            ? formatUsd(trace.reportedCost.amount, locale)
+            ? formatUsdPrecise(trace.reportedCost.amount, locale)
             : `${trace.reportedCost.amount.toFixed(2)} ${trace.reportedCost.currency}`}
         </span>
       </p>
     );
   }
+  if (trace.unpricedTokens > 0) {
+    return (
+      <p className="min-w-0 text-2xs text-muted-foreground">
+        {gt`${{ tokens: formatTokens(trace.unpricedTokens) }} tokens have no known price and are left out of cost. Set one on the Usage page.`}
+      </p>
+    );
+  }
+  if (trace.costUsd !== null) return null;
   return (
     <p className="min-w-0 text-2xs text-muted-foreground">
-      {trace.tokens === null ? (
-        <T>This provider doesn't report token usage for its turns.</T>
-      ) : (
-        <T>
-          A model in this thread has no known price. Set one on the Usage page to see cost here.
-        </T>
-      )}
+      <T>This provider doesn't report token usage for its turns.</T>
     </p>
+  );
+}
+
+/** Mixed threads only: one row per model, so a provider switch or fallback stays visible. */
+function ByModelSection({
+  trace,
+  locale,
+}: {
+  readonly trace: ThreadTrace;
+  readonly locale: string;
+}) {
+  const gt = useGT();
+  if (trace.models.length <= 1) return null;
+  const totalTokens = trace.models.reduce((sum, model) => sum + model.tokens, 0);
+  return (
+    <section className="mb-5">
+      <h3 className="mb-1 flex items-baseline justify-between gap-2 px-2 text-xs font-medium text-foreground">
+        <T>By model</T>
+        {trace.requestCount > 0 ? (
+          <span className="text-2xs font-normal text-muted-foreground tabular-nums">
+            {gt`${{ count: trace.requestCount }} model requests`}
+          </span>
+        ) : null}
+      </h3>
+      <ul className="flex flex-col">
+        {trace.models.map((model) => {
+          const share = totalTokens > 0 ? model.tokens / totalTokens : 0;
+          return (
+            <li key={model.model} className="flex min-h-8 items-center gap-3 px-2 text-xs">
+              <span className="min-w-0 flex-1 truncate font-medium text-foreground">
+                {model.model}
+              </span>
+              <span className="flex w-16 shrink-0 flex-col gap-0.5">
+                <span aria-hidden className="h-1.5 rounded-xs bg-muted/40">
+                  {share > 0 ? (
+                    <span
+                      className="block h-full min-w-0.5 rounded-xs bg-foreground/35"
+                      style={{ width: `${share * 100}%` }}
+                    />
+                  ) : null}
+                </span>
+                <span className="text-end text-3xs text-muted-foreground tabular-nums">
+                  {formatPercent(share, 0)}
+                </span>
+              </span>
+              <span className="w-16 shrink-0 text-end text-2xs text-foreground/85 tabular-nums">
+                {formatTokens(model.tokens)}
+              </span>
+              <span
+                className={cn(
+                  "w-20 shrink-0 text-end text-2xs tabular-nums",
+                  model.costUsd === null ? "text-muted-foreground/70" : "text-foreground/85",
+                )}
+              >
+                {model.costUsd === null ? <T>Unpriced</T> : formatUsdPrecise(model.costUsd, locale)}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {trace.unpricedTokens > 0 ? (
+        <p className="px-2 pt-1 text-3xs text-muted-foreground">
+          {gt`${{ tokens: formatTokens(trace.unpricedTokens) }} tokens have no known price and are left out of cost.`}
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -891,7 +914,95 @@ function Breaks({ axis }: { readonly axis: FoldedAxis | null }) {
   ));
 }
 
+/** One row per model call; its input is the whole context at that moment, so loops add up fast. */
+function RequestList({
+  turn,
+  locale,
+  resolve,
+}: {
+  readonly turn: TraceRow;
+  readonly locale: string;
+  readonly resolve: MessageResolver;
+}) {
+  const gt = useGT();
+  const [showAll, setShowAll] = useState(false);
+  const requests = turn.requests;
+  if (requests === null || requests.length === 0) return null;
+  const total = requests.reduce((sum, request) => sum + request.tokens, 0);
+  const shown = showAll ? requests : requests.slice(0, REQUEST_PAGE);
+  return (
+    <div className="mb-2">
+      <div className="flex items-baseline justify-between gap-2 px-1 pb-0.5 text-3xs text-muted-foreground/70 tabular-nums">
+        <span>
+          <T>Model requests</T>
+        </span>
+        <span>{gt`${{ count: requests.length }} · ${{ tokens: formatTokens(total) }} tokens`}</span>
+      </div>
+      <ol className="flex flex-col">
+        {shown.map((request, index) => {
+          const offset =
+            request.atMs === null || turn.startedAtMs === null
+              ? null
+              : request.atMs - turn.startedAtMs;
+          const split = [
+            gt`input ${{ tokens: formatTokens(request.usage.freshInput) }}`,
+            request.usage.cacheRead > 0
+              ? gt`cache ${{ tokens: formatTokens(request.usage.cacheRead) }}`
+              : null,
+            request.usage.cacheWrite > 0
+              ? gt`write ${{ tokens: formatTokens(request.usage.cacheWrite) }}`
+              : null,
+            gt`output ${{ tokens: formatTokens(request.usage.output) }}`,
+          ].filter((part) => part !== null);
+          return (
+            <li key={request.id} className="rounded-sm px-1 py-0.5 text-2xs hover:bg-accent/20">
+              <div className="flex min-w-0 items-center gap-2 tabular-nums">
+                <span className="w-5 shrink-0 text-end text-muted-foreground/60">{index + 1}</span>
+                <span className="w-10 shrink-0 text-end text-muted-foreground/60">
+                  {offset === null ? "" : `+${formatDuration(Math.max(0, offset), resolve)}`}
+                </span>
+                <span className="w-14 shrink-0 text-end text-foreground/85">
+                  {formatTokens(request.tokens)}
+                </span>
+                <span
+                  className={cn(
+                    "w-16 shrink-0 text-end",
+                    request.costUsd === null ? "text-muted-foreground/60" : "text-foreground/85",
+                  )}
+                >
+                  {request.costUsd === null ? (
+                    <T>Unpriced</T>
+                  ) : (
+                    formatUsdPrecise(request.costUsd, locale)
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground/60">
+                  {request.model}
+                  {request.tools.length > 0 ? ` · ${request.tools.join(", ")}` : ""}
+                </span>
+              </div>
+              <div className="truncate ps-15 text-3xs text-muted-foreground/60 tabular-nums">
+                {split.join(" · ")}
+              </div>
+            </li>
+          );
+        })}
+      </ol>
+      {shown.length < requests.length ? (
+        <button
+          type="button"
+          className="rounded-sm px-1 pt-0.5 text-2xs text-muted-foreground hover:text-foreground"
+          onClick={() => setShowAll(true)}
+        >
+          {gt`Show all ${{ count: requests.length }}`}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 function TurnWaterfall({
+  turn,
   steps,
   axis,
   selectedId,
@@ -901,6 +1012,7 @@ function TurnWaterfall({
   locale,
   resolve,
 }: {
+  readonly turn: TraceRow;
   readonly steps: readonly TraceRow[];
   readonly axis: FoldedAxis | null;
   readonly selectedId: string | null;
@@ -915,9 +1027,12 @@ function TurnWaterfall({
   const [openLane, setOpenLane] = useState<string | null>(null);
   if (steps.length === 0 || axis === null) {
     return (
-      <p className="px-9 pb-2 text-2xs text-muted-foreground/70">
-        <T>No steps recorded for this turn.</T>
-      </p>
+      <div className="mb-2 ms-6 border-s border-border/60 ps-2 pt-1">
+        <RequestList turn={turn} locale={locale} resolve={resolve} />
+        <p className="px-1 pb-1 text-2xs text-muted-foreground/70">
+          <T>No steps recorded for this turn.</T>
+        </p>
+      </div>
     );
   }
   const { lanes, minor } = turnLanes(steps, axis, everything);
@@ -926,6 +1041,7 @@ function TurnWaterfall({
     "grid h-6 w-full grid-cols-[minmax(0,2fr)_minmax(0,3fr)_4.5rem] items-center gap-x-3 rounded-sm px-1 text-start text-2xs outline-none";
   return (
     <div className="mb-2 ms-6 border-s border-border/60 ps-2 pt-1">
+      <RequestList turn={turn} locale={locale} resolve={resolve} />
       <div className={cn(laneClass, "h-5 text-3xs text-muted-foreground/70 tabular-nums")}>
         <span>{gt`${{ count: steps.length }} steps in ${{ kinds: everything ? lanes.length : lanes.length + minor.length }} kinds`}</span>
         <span className="flex justify-between">
@@ -1300,7 +1416,7 @@ function TraceDetails({
       : measure === "cost"
         ? row.costUsd === null
           ? null
-          : formatUsd(row.costUsd, locale)
+          : formatUsdPrecise(row.costUsd, locale)
         : null;
 
   return (

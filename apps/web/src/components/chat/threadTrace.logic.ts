@@ -4,6 +4,7 @@ import {
   type OrchestrationV2Run,
   type OrchestrationV2RunAttempt,
   type OrchestrationV2Subagent,
+  type TurnRequestTokenUsage,
   type TurnTokenUsage,
   type UsageModelPriceOverride,
 } from "@t3tools/contracts";
@@ -49,6 +50,28 @@ export interface TraceTimePart {
   readonly count: number;
 }
 
+/** One model request inside a turn: the unit providers actually bill. */
+export interface TraceRequest {
+  readonly id: string;
+  readonly model: string;
+  readonly atMs: number | null;
+  readonly usage: TraceUsageParts;
+  readonly tokens: number;
+  readonly costUsd: number | null;
+  readonly tools: readonly string[];
+}
+
+/** What one model cost across the thread, with its unpriced tokens kept visible. */
+export interface TraceModelSpend {
+  readonly model: string;
+  readonly usage: TraceUsageParts;
+  readonly tokens: number;
+  /** Priced subtotal; null when none of this model's tokens has a known price. */
+  readonly costUsd: number | null;
+  readonly unpricedTokens: number;
+  readonly requestCount: number;
+}
+
 type Projection = Pick<
   ThreadStructure,
   | "runs"
@@ -89,6 +112,10 @@ export interface TraceRow {
   /** Turn rows only: tokens and their price by billing kind. */
   readonly usage: TraceUsageParts | null;
   readonly costParts: TraceUsageParts | null;
+  /** Turn rows: this turn's model requests, oldest first, when the provider reports them. */
+  readonly requests: readonly TraceRequest[] | null;
+  /** Tokens left out of `costUsd` because their model has no known price. */
+  readonly unpricedTokens: number;
   /** Turn rows only: where the turn's time went. */
   readonly timeParts: readonly TraceTimePart[] | null;
   readonly input: string | null;
@@ -138,6 +165,11 @@ export interface ThreadTrace {
   readonly reportedCost: { readonly amount: number; readonly currency: string } | null;
   readonly usage: TraceUsageParts | null;
   readonly costParts: TraceUsageParts | null;
+  /** Spend per model, biggest first, so mixed conversations can be read apart. */
+  readonly models: readonly TraceModelSpend[];
+  /** Tokens left out of `costUsd` because their model has no known price. */
+  readonly unpricedTokens: number;
+  readonly requestCount: number;
   readonly timeParts: readonly TraceTimePart[];
   readonly live: boolean;
 }
@@ -155,6 +187,9 @@ const EMPTY_TRACE: ThreadTrace = {
   reportedCost: null,
   usage: null,
   costParts: null,
+  models: [],
+  unpricedTokens: 0,
+  requestCount: 0,
   timeParts: [],
   live: false,
 };
@@ -258,6 +293,15 @@ function sumParts(parts: TraceUsageParts): number {
   return parts.cacheRead + parts.freshInput + parts.cacheWrite + parts.output;
 }
 
+function subtractParts(left: TraceUsageParts, right: TraceUsageParts): TraceUsageParts {
+  return {
+    cacheRead: Math.max(0, left.cacheRead - right.cacheRead),
+    freshInput: Math.max(0, left.freshInput - right.freshInput),
+    cacheWrite: Math.max(0, left.cacheWrite - right.cacheWrite),
+    output: Math.max(0, left.output - right.output),
+  };
+}
+
 /** Input counts include cache reads and writes. */
 function usageParts(usage: TurnTokenUsage | undefined): TraceUsageParts | null {
   if (usage === undefined || usage.usageStatus === "unavailable") return null;
@@ -287,33 +331,145 @@ function priceParts(parts: TraceUsageParts, price: UsageModelPriceOverride): Tra
   };
 }
 
+/** Input counts include cache reads and writes; a request reports its uncached input directly. */
+function requestParts(request: TurnRequestTokenUsage): TraceUsageParts {
+  return {
+    cacheRead: request.cachedInputTokens ?? 0,
+    cacheWrite: request.cacheCreationTokens ?? 0,
+    freshInput: request.inputTokens,
+    output: request.outputTokens,
+  };
+}
+
+interface ModelSpend {
+  usage: TraceUsageParts;
+  pricedCost: TraceUsageParts | null;
+  pricedTokens: number;
+  unpricedTokens: number;
+  requestCount: number;
+}
+
+function emptyModelSpend(): ModelSpend {
+  return {
+    usage: ZERO_PARTS,
+    pricedCost: null,
+    pricedTokens: 0,
+    unpricedTokens: 0,
+    requestCount: 0,
+  };
+}
+
+function addModelSpend(
+  byModel: Map<string, ModelSpend>,
+  model: string,
+  parts: TraceUsageParts,
+  price: UsageModelPriceOverride | undefined,
+  requestCount = 0,
+): void {
+  if (sumParts(parts) === 0 && requestCount === 0) return;
+  const entry = byModel.get(model) ?? emptyModelSpend();
+  entry.usage = addParts(entry.usage, parts);
+  entry.requestCount += requestCount;
+  if (price === undefined) entry.unpricedTokens += sumParts(parts);
+  else {
+    entry.pricedCost = addParts(entry.pricedCost ?? ZERO_PARTS, priceParts(parts, price));
+    entry.pricedTokens += sumParts(parts);
+  }
+  byModel.set(model, entry);
+}
+
+function mergeModelSpend(
+  byModel: Map<string, ModelSpend>,
+  model: string,
+  source: ModelSpend,
+): void {
+  const entry = byModel.get(model) ?? emptyModelSpend();
+  entry.usage = addParts(entry.usage, source.usage);
+  entry.pricedCost =
+    source.pricedCost === null
+      ? entry.pricedCost
+      : addParts(entry.pricedCost ?? ZERO_PARTS, source.pricedCost);
+  entry.pricedTokens += source.pricedTokens;
+  entry.unpricedTokens += source.unpricedTokens;
+  entry.requestCount += source.requestCount;
+  byModel.set(model, entry);
+}
+
+interface RunUsage {
+  readonly usage: TraceUsageParts | null;
+  readonly cost: TraceUsageParts | null;
+  readonly unpricedTokens: number;
+  readonly requests: readonly TraceRequest[];
+  readonly byModel: ReadonlyMap<string, ModelSpend>;
+}
+
 /**
  * Sums the provider's per-turn usage through the run's attempts; `usedTokens` is context
- * pressure, not a turn's cost. Cost is null when any usage has no price.
+ * pressure, not a turn's cost. Per-request usage, when present, splits the total by model.
  */
 function runUsage(
   run: OrchestrationV2Run,
   attempts: readonly OrchestrationV2RunAttempt[],
   providerTurns: readonly OrchestrationV2ProviderTurn[],
   prices: TracePrices | null,
-): { readonly usage: TraceUsageParts | null; readonly cost: TraceUsageParts | null } {
+): RunUsage {
   const attemptIds = new Set(
     attempts.filter((attempt) => attempt.runId === run.id).map((attempt) => attempt.id),
   );
   let usage: TraceUsageParts | null = null;
-  let cost: TraceUsageParts | null = null;
-  let priced = prices !== null;
+  const requests: TraceRequest[] = [];
+  const byModel = new Map<string, ModelSpend>();
+  const seenRequests = new Set<string>();
   for (const turn of providerTurns) {
     if (turn.runAttemptId === null || !attemptIds.has(turn.runAttemptId)) continue;
-    const parts = usageParts(turn.turnTokenUsage);
-    if (parts === null) continue;
-    usage = addParts(usage ?? ZERO_PARTS, parts);
-    const model = turn.turnTokenUsage?.models?.[0] ?? run.modelSelection.model;
-    const price = prices?.[model];
-    if (price === undefined) priced = false;
-    else cost = addParts(cost ?? ZERO_PARTS, priceParts(parts, price));
+    const fallbackModel = turn.turnTokenUsage?.models?.[0] ?? run.modelSelection.model;
+    const aggregate = usageParts(turn.turnTokenUsage);
+    let attributed: TraceUsageParts | null = null;
+    for (const request of turn.turnTokenUsage?.requests ?? []) {
+      if (seenRequests.has(request.id)) continue;
+      seenRequests.add(request.id);
+      const model = request.model ?? fallbackModel;
+      const parts = requestParts(request);
+      const price = prices?.[model];
+      requests.push({
+        id: request.id,
+        model,
+        atMs: request.atMs ?? null,
+        usage: parts,
+        tokens: sumParts(parts),
+        costUsd: price === undefined ? null : sumParts(priceParts(parts, price)),
+        tools: request.tools ?? [],
+      });
+      addModelSpend(byModel, model, parts, price, 1);
+      attributed = addParts(attributed ?? ZERO_PARTS, parts);
+    }
+    const turnParts = aggregate ?? attributed;
+    if (turnParts === null) continue;
+    usage = addParts(usage ?? ZERO_PARTS, turnParts);
+    if (attributed === null) {
+      addModelSpend(byModel, fallbackModel, turnParts, prices?.[fallbackModel]);
+    } else if (aggregate !== null) {
+      addModelSpend(
+        byModel,
+        fallbackModel,
+        subtractParts(aggregate, attributed),
+        prices?.[fallbackModel],
+      );
+    }
   }
-  return { usage, cost: priced ? cost : null };
+  let cost: TraceUsageParts | null = null;
+  let unpricedTokens = 0;
+  for (const entry of byModel.values()) {
+    if (entry.pricedCost !== null) cost = addParts(cost ?? ZERO_PARTS, entry.pricedCost);
+    unpricedTokens += entry.unpricedTokens;
+  }
+  return {
+    usage,
+    cost,
+    unpricedTokens: prices === null ? 0 : unpricedTokens,
+    requests,
+    byModel,
+  };
 }
 
 /** The models runUsage prices, sorted so equal sets share one price query. */
@@ -324,6 +480,9 @@ export function traceModels(projections: readonly Projection[]): string[] {
     for (const turn of projection.providerTurns) {
       const model = turn.turnTokenUsage?.models?.[0];
       if (model) models.add(model);
+      for (const request of turn.turnTokenUsage?.requests ?? []) {
+        if (request.model) models.add(request.model);
+      }
     }
   }
   return [...models].filter((model) => model.trim() !== "").sort();
@@ -615,6 +774,9 @@ export function deriveThreadTrace(
   let durationMs = 0;
   let totalUsage: TraceUsageParts | null = null;
   let totalCost: TraceUsageParts | null = null;
+  let totalUnpricedTokens = 0;
+  let requestCount = 0;
+  const totalByModel = new Map<string, ModelSpend>();
   const allTimeParts: TraceTimePart[][] = [];
   let live = false;
 
@@ -635,9 +797,17 @@ export function deriveThreadTrace(
     const startedAtMs = turnStart.length > 0 ? Math.min(...turnStart) : null;
     const ends = [...times, ...(runEnd === null ? [] : [runEnd]), ...(runLive ? [nowMs] : [])];
     const endedAtMs = ends.length > 0 ? Math.max(...ends) : startedAtMs;
-    const { usage, cost } = runUsage(run, projection.attempts, projection.providerTurns, prices);
+    const { usage, cost, unpricedTokens, requests, byModel } = runUsage(
+      run,
+      projection.attempts,
+      projection.providerTurns,
+      prices,
+    );
     if (usage !== null) totalUsage = addParts(totalUsage ?? ZERO_PARTS, usage);
     if (cost !== null) totalCost = addParts(totalCost ?? ZERO_PARTS, cost);
+    totalUnpricedTokens += unpricedTokens;
+    requestCount += requests.length;
+    for (const [model, entry] of byModel) mergeModelSpend(totalByModel, model, entry);
     durationMs +=
       startedAtMs === null || endedAtMs === null ? 0 : Math.max(0, endedAtMs - startedAtMs);
     if (runLive) live = true;
@@ -688,6 +858,8 @@ export function deriveThreadTrace(
         costUsd: child?.costUsd ?? null,
         usage: null,
         costParts: null,
+        requests: null,
+        unpricedTokens: 0,
         timeParts: null,
         input: content.input,
         output: content.output,
@@ -730,6 +902,8 @@ export function deriveThreadTrace(
         costUsd: child?.costUsd ?? null,
         usage: null,
         costParts: null,
+        requests: null,
+        unpricedTokens: 0,
         timeParts: null,
         input: clip(agent.prompt),
         output: clip(agent.result),
@@ -760,6 +934,8 @@ export function deriveThreadTrace(
       costUsd: cost === null ? null : sumParts(cost),
       usage,
       costParts: cost,
+      requests: requests.length > 0 ? requests : null,
+      unpricedTokens,
       timeParts: mergeTimeParts([timeParts]),
       input: clip(userMessage?.type === "user_message" ? userMessage.text : null),
       output: null,
@@ -785,6 +961,18 @@ export function deriveThreadTrace(
     reportedCost: reportedCost(projection),
     usage: totalUsage,
     costParts: totalCost,
+    models: [...totalByModel]
+      .map(([model, entry]) => ({
+        model,
+        usage: entry.usage,
+        tokens: sumParts(entry.usage),
+        costUsd: entry.pricedCost === null ? null : sumParts(entry.pricedCost),
+        unpricedTokens: entry.unpricedTokens,
+        requestCount: entry.requestCount,
+      }))
+      .sort((left, right) => right.tokens - left.tokens || left.model.localeCompare(right.model)),
+    unpricedTokens: totalUnpricedTokens,
+    requestCount,
     timeParts: mergeTimeParts(allTimeParts),
     live,
   };
