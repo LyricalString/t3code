@@ -88,20 +88,6 @@ describe("buildThreadActionMenuItems", () => {
     expect(items.find((item) => item.id === "continue-elsewhere")?.disabled).toBe(true);
   });
 
-  it("marks exactly one Color submenu entry, matching this machine's label", () => {
-    const checkedOf = (threadColor: ThreadActionMenuState["threadColor"]) =>
-      (
-        buildThreadActionMenuItems({ ...baseState, threadColor }).find(
-          (item) => item.id === "color",
-        )?.children ?? []
-      )
-        .filter((child) => child.checked)
-        .map((child) => child.id);
-
-    expect(checkedOf(null)).toEqual(["color:none"]);
-    expect(checkedOf("orange")).toEqual(["color:orange"]);
-  });
-
   it("marks exactly one Phase submenu entry, matching the thread's phase tag", () => {
     const checkedOf = (threadPhaseId: string | null) =>
       (

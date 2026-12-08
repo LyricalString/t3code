@@ -3444,7 +3444,6 @@ export const layerWsRpc = (
         [WS_METHODS.mcpGatewaySignInStart]: (input) => mcpSignIn.gatewaySignInStart(input),
         [WS_METHODS.mcpGatewaySignInComplete]: (input) => mcpSignIn.gatewaySignInComplete(input),
         [WS_METHODS.mcpGatewaySignOut]: (input) => mcpSignIn.gatewaySignOut(input),
-=======
         [WS_METHODS.providerContextUsageRead]: Effect.fnUntraced(
           function* (input) {
             const fail = (detail: string) =>
