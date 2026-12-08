@@ -177,6 +177,63 @@ describe("applyOrchestrationV2ProjectionEvent", () => {
     expect(next?.updatedAt).toEqual(emptyProjection.updatedAt);
   });
 
+  it("keeps a running turn's model requests when an update omits them", () => {
+    const providerTurnId = ProviderTurnId.make("provider-turn-requests");
+    const requests = [
+      {
+        id: "msg-1",
+        model: "claude-opus-5-5",
+        inputTokens: 100,
+        cachedInputTokens: 40,
+        outputTokens: 20,
+      },
+    ];
+    const usage = {
+      usageScope: "main_agent" as const,
+      usageStatus: "partial" as const,
+      hasSubagents: false,
+      inputTokens: 150,
+      cachedInputTokens: 40,
+      outputTokens: 20,
+      requests,
+    };
+    const running = {
+      id: providerTurnId,
+      providerThreadId: ProviderThreadId.make("provider-thread-requests"),
+      nodeId: NodeId.make("provider-node-requests"),
+      runAttemptId: null,
+      nativeTurnRef: null,
+      ordinal: 1,
+      status: "running" as const,
+      startedAt: now,
+      completedAt: null,
+      turnTokenUsage: usage,
+    };
+    const projection = { ...emptyProjection, providerTurns: [running] };
+    const event = {
+      id: "event-provider-turn-requests",
+      type: "provider-turn.updated",
+      threadId,
+      driver: "claudeCode",
+      occurredAt: now,
+      payload: {
+        ...running,
+        turnTokenUsage: {
+          usageScope: "main_agent",
+          usageStatus: "partial",
+          hasSubagents: false,
+          inputTokens: 150,
+          cachedInputTokens: 40,
+          outputTokens: 20,
+        },
+      },
+    } as OrchestrationV2DomainEvent;
+
+    const next = applyOrchestrationV2ProjectionEvent(projection, event);
+
+    expect(next?.providerTurns[0]?.turnTokenUsage?.requests).toEqual(requests);
+  });
+
   it("applies thread lifecycle payloads instead of leaving stale metadata", () => {
     const archivedAt = DateTime.makeUnsafe("2026-06-20T01:00:00.000Z");
     const event = {

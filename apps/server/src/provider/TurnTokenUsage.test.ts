@@ -168,4 +168,38 @@ describe("billable native turn usage", () => {
       ),
     ).toMatchObject({ usageStatus: "complete", inputTokens: 9, outputTokens: 5 });
   });
+
+  it("carries Claude per-request usage and totals it when the result has none", () => {
+    const requests = [
+      {
+        id: "msg-1",
+        model: "claude-opus-5-5",
+        inputTokens: 100,
+        cachedInputTokens: 40,
+        outputTokens: 20,
+      },
+      {
+        id: "msg-2",
+        model: "claude-opus-5-5",
+        inputTokens: 5,
+        cachedInputTokens: 2,
+        outputTokens: 3,
+      },
+    ];
+    expect(
+      normalizeClaudeTurnTokenUsage(
+        {
+          subtype: "success",
+          usage: { input_tokens: 105, cache_read_input_tokens: 42, output_tokens: 23 },
+        },
+        false,
+        "completed",
+        [],
+        { requests },
+      ),
+    ).toMatchObject({ usageStatus: "complete", inputTokens: 147, outputTokens: 23, requests });
+    expect(
+      normalizeClaudeTurnTokenUsage(undefined, false, "failed", [], { requests }),
+    ).toMatchObject({ usageStatus: "partial", inputTokens: 147, outputTokens: 23, requests });
+  });
 });

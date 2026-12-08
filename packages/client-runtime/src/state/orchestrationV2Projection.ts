@@ -549,14 +549,24 @@ export function applyOrchestrationV2ProjectionEvent(
             : base.thread,
         providerThreads: upsertEntity(base.providerThreads, event.payload),
       };
-    case "provider-turn.updated":
+    case "provider-turn.updated": {
+      const previous = base.providerTurns.find((turn) => turn.id === event.payload.id);
+      // Running updates omit the per-request list to keep the wire small; keep the last one.
+      const previousRequests = previous?.turnTokenUsage?.requests;
+      const turnTokenUsage =
+        event.payload.turnTokenUsage === undefined
+          ? previous?.turnTokenUsage
+          : event.payload.turnTokenUsage.requests === undefined && previousRequests !== undefined
+            ? { ...event.payload.turnTokenUsage, requests: previousRequests }
+            : event.payload.turnTokenUsage;
       return {
         ...base,
-        providerTurns: upsertEntity(
-          base.providerTurns,
-          withPreviousProviderTurnUsage(base.providerTurns, event.payload),
-        ),
+        providerTurns: upsertEntity(base.providerTurns, {
+          ...withPreviousProviderTurnUsage(base.providerTurns, event.payload),
+          ...(turnTokenUsage === undefined ? {} : { turnTokenUsage }),
+        }),
       };
+    }
     case "runtime-request.updated":
       return { ...base, runtimeRequests: upsertEntity(base.runtimeRequests, event.payload) };
     case "message.updated":
