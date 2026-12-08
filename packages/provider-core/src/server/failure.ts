@@ -463,17 +463,10 @@ export function makeProviderFailureTurnItem(input: {
 }
 
 /**
- * Longest a provider retry may run before the adapter fails the turn. Codex and
- * OpenCode 2 count the whole retry window; Claude counts silence since the latest
- * attempt, since a hung request can take minutes per attempt and its CLI bounds
- * quick failures.
- *
- * Dymsa fork: our agents call a spot GPU box that is reclaimed without warning,
- * and the reclaim is the normal case, not a wedge — a turn dropped at 10 minutes
- * loses work that would have resumed on its own (measured 2026-12-02: failed at
- * 22 of 299 Claude Code retries, ~10 minutes, while the machine was reprovisioned).
- * 3 hours covers a reclaim plus a boot. T3CODE_PROVIDER_RETRY_BUDGET_MS overrides
- * this per launch without a rebuild; an override is honoured only above zero.
+ * Dymsa: our agents call a spot GPU box reclaimed without warning, so a 10-minute
+ * budget loses work that would resume on its own. Codex and OpenCode 2 count the whole
+ * retry window; Claude counts silence since the latest attempt. T3CODE_PROVIDER_RETRY_BUDGET_MS
+ * overrides this per launch, honoured only above zero.
  */
 const providerRetryBudgetOverride = Number(process.env.T3CODE_PROVIDER_RETRY_BUDGET_MS);
 
