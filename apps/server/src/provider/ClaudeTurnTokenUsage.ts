@@ -1,5 +1,5 @@
 import type { SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
-import type { RuntimeTurnState, TurnTokenUsage } from "@t3tools/contracts";
+import type { RuntimeTurnState, TurnRequestTokenUsage, TurnTokenUsage } from "@t3tools/contracts";
 
 function finiteNonNegativeInteger(value: unknown): number | undefined {
   return typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -143,8 +143,33 @@ export function addClaudeLedgerUsage(
 export interface ClaudeTurnObservations {
   // Models on the turn's root assistant messages.
   readonly rootModels?: ReadonlySet<string>;
+  // Root-agent requests seen this turn, oldest first.
+  readonly requests?: ReadonlyArray<TurnRequestTokenUsage>;
   // Ledger growth across every result this turn consumed, including steered segments.
   readonly ledger?: ClaudeLedgerUsage | undefined;
+}
+
+/** Totals for a turn's root requests, used when the provider's own result carries no usage. */
+function requestsUsage(requests: ReadonlyArray<TurnRequestTokenUsage>) {
+  let cachedInputTokens = 0;
+  let cacheCreationTokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let reasoningTokens = 0;
+  for (const request of requests) {
+    inputTokens += request.inputTokens;
+    cachedInputTokens += request.cachedInputTokens ?? 0;
+    cacheCreationTokens += request.cacheCreationTokens ?? 0;
+    outputTokens += request.outputTokens;
+    reasoningTokens += request.reasoningTokens ?? 0;
+  }
+  return {
+    inputTokens: inputTokens + cachedInputTokens + cacheCreationTokens,
+    cachedInputTokens,
+    cacheCreationTokens,
+    outputTokens,
+    ...(reasoningTokens > 0 ? { reasoningTokens: Math.min(outputTokens, reasoningTokens) } : {}),
+  };
 }
 
 export function normalizeClaudeTurnTokenUsage(
@@ -163,6 +188,9 @@ export function normalizeClaudeTurnTokenUsage(
   const observedFields = {
     ...(observed.rootModels !== undefined && observed.rootModels.size > 0
       ? { models: [...observed.rootModels] }
+      : {}),
+    ...(observed.requests !== undefined && observed.requests.length > 0
+      ? { requests: observed.requests }
       : {}),
     ...(typeof result?.local_command === "string" && result.local_command.length > 0
       ? { localCommand: true }
@@ -198,6 +226,16 @@ export function normalizeClaudeTurnTokenUsage(
     0;
 
   if (!hasKnownUsage || (result?.subtype !== "success" && !hasPositiveUsage)) {
+    // A failed or interrupted turn still spent its completed requests; keep those totals.
+    if (observed.requests !== undefined && observed.requests.length > 0) {
+      return {
+        usageStatus: "partial",
+        usageScope: "main_agent",
+        hasSubagents,
+        ...observedFields,
+        ...requestsUsage(observed.requests),
+      };
+    }
     return {
       usageStatus: "unavailable",
       usageScope: "main_agent",

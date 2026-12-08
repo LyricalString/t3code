@@ -53,6 +53,25 @@ export const ThreadTokenUsageSnapshot = Schema.Struct({
 });
 export type ThreadTokenUsageSnapshot = typeof ThreadTokenUsageSnapshot.Type;
 
+/** One model request inside a turn: a single API call and the tokens it was billed. */
+export const TurnRequestTokenUsage = Schema.Struct({
+  // The provider's message id, or a synthesized id when it reports none.
+  id: TrimmedNonEmptyStringSchema.check(Schema.isMaxLength(512)),
+  // The model this request ran on, when the provider reports one per request.
+  model: Schema.optional(TrimmedNonEmptyStringSchema),
+  // When the response arrived, in Unix epoch milliseconds.
+  atMs: Schema.optional(NonNegativeInt),
+  // Input tokens billed at the uncached rate; cache reads and writes are separate.
+  inputTokens: NonNegativeInt,
+  cachedInputTokens: Schema.optional(NonNegativeInt),
+  cacheCreationTokens: Schema.optional(NonNegativeInt),
+  outputTokens: NonNegativeInt,
+  reasoningTokens: Schema.optional(NonNegativeInt),
+  // Tools this request asked to run, in order.
+  tools: Schema.optional(Schema.Array(TrimmedNonEmptyStringSchema)),
+});
+export type TurnRequestTokenUsage = typeof TurnRequestTokenUsage.Type;
+
 // Input includes cache reads/writes; output includes the optional reasoningTokens subset.
 const TurnTokenUsageCommonFields = {
   usageScope: Schema.Literal("main_agent"),
@@ -62,6 +81,8 @@ const TurnTokenUsageCommonFields = {
   hasSubagents: Schema.Boolean,
   // Native model ids the provider reported for the main agent's work. Absent means unknown.
   models: Schema.optional(Schema.Array(TrimmedNonEmptyStringSchema)),
+  // Root-agent requests, oldest first. Absent when the provider exposes no per-request usage.
+  requests: Schema.optional(Schema.Array(TurnRequestTokenUsage)),
   // The provider ran a local command; its counters describe that result, not model work.
   localCommand: Schema.optional(Schema.Boolean),
   // Provider-ledger counts beyond the main agent, such as native subagents and compaction.
