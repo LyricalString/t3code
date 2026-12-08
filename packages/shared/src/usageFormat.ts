@@ -319,7 +319,12 @@ export function formatHourShort(
     ...hourOptions(hour12),
     timeZoneName: "short",
   });
-  return formatHour(zonedHourFormat, instant, hour12);
+  if (hour12) return formatHour(zonedHourFormat, instant, hour12);
+  // CLDR 48 spells the h23 hour+zone skeleton "01h EDT"; keep the hour from the
+  // minute-less formatter and append only the zone.
+  const zone = zonedHourFormat.formatToParts(instant).find((part) => part.type === "timeZoneName");
+  const hour = formatHour(hourFormat, instant, hour12);
+  return zone === undefined ? hour : `${hour} ${zone.value}`;
 }
 
 export function formatDateTimeShort(
