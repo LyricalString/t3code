@@ -26,6 +26,7 @@ import {
   type ProviderInstanceId,
   type MessageId,
   type OrchestrationV2ProviderTurnTokenUsage,
+  type TurnRequestTokenUsage,
 } from "@t3tools/contracts";
 import { PiSettings } from "../settings.ts";
 import * as Cause from "effect/Cause";
@@ -50,6 +51,7 @@ import { providerMessageTextWithAttachmentPaths } from "@t3tools/provider-core/s
 import { mcpToolPresentation } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
+import { piRequestTokenUsage, piTurnTokenUsage } from "./turnTokenUsage.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -386,6 +388,8 @@ interface ActivePiTurn {
   latestCompactionAfterTokens: number | null;
   lastLiveUsedTokens: number | null;
   lastMessageUsage: PiMessageTokenUsage | undefined;
+  /** Finished assistant messages this turn, oldest first. */
+  readonly requests: Array<TurnRequestTokenUsage>;
   settleProbeGeneration: number;
   /** An extension may start compaction immediately after Pi emits agent_settled. */
   settleWhenIdle: boolean;
@@ -1074,6 +1078,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           Effect.orElseSucceed(() => undefined),
         );
 
+      const liveTurnTokenUsage = (turn: ActivePiTurn) => {
+        const turnTokenUsage = piTurnTokenUsage(turn.requests, "running", false);
+        return turnTokenUsage === undefined ? {} : { turnTokenUsage };
+      };
+
       /**
        * Pi attaches the current message's cumulative usage to every streaming update (0.84.2+).
        */
@@ -1101,6 +1110,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             threadId: turn.turnInput.threadId,
             providerTurn: {
               ...turn.providerTurn,
+              ...liveTurnTokenUsage(turn),
               tokenUsage: {
                 usedTokens,
                 maxTokens: contextWindow,
@@ -2126,6 +2136,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
           turn.stopTreeRefs !== undefined ? turn.stopTreeRefs : yield* captureTurnTreeRefs();
         const tokenUsage = readUsage ? yield* readTokenUsage(turn, completedAt) : undefined;
         const failure = interrupted ? null : (turn.rejectedPromptFailure ?? turn.failure);
+        const turnTokenUsage = piTurnTokenUsage(
+          turn.requests,
+          interrupted ? "interrupted" : failure !== null ? "failed" : "completed",
+          true,
+        );
         yield* emit({
           type: "provider_turn.updated",
           driver: PI_PROVIDER,
@@ -2141,6 +2156,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             status: interrupted ? "interrupted" : failure !== null ? "failed" : "completed",
             completedAt,
             ...(tokenUsage === undefined ? {} : { tokenUsage }),
+            ...(turnTokenUsage === undefined ? {} : { turnTokenUsage }),
             ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
           },
         });
@@ -2424,6 +2440,11 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
             if (reportedProvider && reportedModelId) {
               turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
             }
+            const request = piRequestTokenUsage(
+              message,
+              `${DateTime.toEpochMillis(turn.startedAt)}:${turn.requests.length}`,
+            );
+            if (request !== undefined) turn.requests.push(request);
             if (recordString(message, "stopReason") === "error" && turn.failure === null) {
               turn.failure = makeProviderFailure({
                 message: recordString(message, "errorMessage") ?? "Pi reported a model error.",
@@ -3591,6 +3612,7 @@ export const makePiAdapterV2 = Effect.fn("makePiAdapterV2")(function* (
               latestCompactionAfterTokens: null,
               lastLiveUsedTokens: null,
               lastMessageUsage: undefined,
+              requests: [],
               settleProbeGeneration: 0,
               settleWhenIdle: false,
               compactionCancelled: false,

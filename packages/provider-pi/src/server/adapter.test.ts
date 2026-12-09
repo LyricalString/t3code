@@ -3180,6 +3180,21 @@ describe("PiAdapterV2", () => {
         live.type === "provider_turn.updated" ? live.providerTurn.tokenUsage : undefined,
         { inputTokens: 50_668, cachedInputTokens: 40_101 },
       );
+      // Each finished assistant message is one billed request; the turn sums them.
+      const message = (responseId: string, output: number) => ({
+        type: "message_end",
+        message: {
+          role: "assistant",
+          provider: "router",
+          model: "large",
+          responseId,
+          timestamp: 1_700_000_000_000,
+          usage: { ...usage, output, reasoning: 20 },
+          content: [{ type: "toolCall", id: "call-1", name: "bash" }],
+        },
+      });
+      yield* fake.emit(message("resp-1", 100));
+      yield* fake.emit(message("resp-2", 23));
       yield* fake.emit({ type: "agent_settled" });
       const completed = yield* takeEvent(
         (event) =>
@@ -3188,6 +3203,26 @@ describe("PiAdapterV2", () => {
       assert.deepInclude(
         completed.type === "provider_turn.updated" ? completed.providerTurn.tokenUsage : undefined,
         { inputTokens: 50_668, cachedInputTokens: 40_101 },
+      );
+      const turnUsage =
+        completed.type === "provider_turn.updated"
+          ? completed.providerTurn.turnTokenUsage
+          : undefined;
+      assert.deepInclude(turnUsage, {
+        usageStatus: "complete",
+        inputTokens: 101_336,
+        cachedInputTokens: 80_202,
+        cacheCreationTokens: 21_122,
+        outputTokens: 123,
+        reasoningTokens: 40,
+        models: ["router/large"],
+      });
+      assert.deepStrictEqual(
+        turnUsage?.requests?.map((request) => [request.id, request.model, request.tools]),
+        [
+          ["resp-1", "router/large", ["bash"]],
+          ["resp-2", "router/large", ["bash"]],
+        ],
       );
     }).pipe(Effect.scoped, Effect.provide(layerTest)),
   );
