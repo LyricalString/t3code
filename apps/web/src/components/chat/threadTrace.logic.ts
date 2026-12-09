@@ -58,6 +58,8 @@ export interface TraceRequest {
   readonly usage: TraceUsageParts;
   readonly tokens: number;
   readonly costUsd: number | null;
+  /** Price by billing kind; null when the model has no known price. */
+  readonly costParts: TraceUsageParts | null;
   readonly tools: readonly string[];
 }
 
@@ -431,13 +433,15 @@ function runUsage(
       const model = request.model ?? fallbackModel;
       const parts = requestParts(request);
       const price = prices?.[model];
+      const costParts = price === undefined ? null : priceParts(parts, price);
       requests.push({
         id: request.id,
         model,
         atMs: request.atMs ?? null,
         usage: parts,
         tokens: sumParts(parts),
-        costUsd: price === undefined ? null : sumParts(priceParts(parts, price)),
+        costUsd: costParts === null ? null : sumParts(costParts),
+        costParts,
         tools: request.tools ?? [],
       });
       addModelSpend(byModel, model, parts, price, 1);
@@ -1177,4 +1181,166 @@ export function majorSinks<Sink extends Pick<TraceSink, "totalMs" | "failed">>(
   if (!(total > 0)) return sinks.filter((sink, index) => index === 0 || sink.failed > 0);
   const major = sinks.filter((sink) => sink.failed > 0 || sink.totalMs >= total * MINOR_SHARE);
   return major.length > 0 ? major : sinks.slice(0, 1);
+}
+
+export type LedgerGrouping = "tool" | "turn" | "model" | "request";
+
+/** One request as a ledger group sees it: `weight` is the group's part of it. */
+export interface LedgerEntry {
+  readonly request: TraceRequest;
+  /** 1-based position of the request's turn in the trace. */
+  readonly turnIndex: number;
+  readonly turnLabel: string;
+  readonly weight: number;
+}
+
+export interface LedgerGroup {
+  readonly key: string;
+  /** Null for requests that called no tool: the model only answered. */
+  readonly label: string | null;
+  /** Usage a turn reported beyond its listed requests, which no request can be blamed for. */
+  readonly unattributed: boolean;
+  /** Distinct model requests in the group; 0 when the provider reports only turn totals. */
+  readonly requestCount: number;
+  /** Mean prompt size (cache read, input, and cache write) of the group's requests. */
+  readonly avgContext: number | null;
+  readonly usage: TraceUsageParts;
+  readonly tokens: number;
+  readonly costParts: TraceUsageParts | null;
+  readonly costUsd: number | null;
+  /** Costliest first. */
+  readonly entries: readonly LedgerEntry[];
+}
+
+function scaleParts(parts: TraceUsageParts, factor: number): TraceUsageParts {
+  return {
+    cacheRead: parts.cacheRead * factor,
+    freshInput: parts.freshInput * factor,
+    cacheWrite: parts.cacheWrite * factor,
+    output: parts.output * factor,
+  };
+}
+
+export function requestContext(request: TraceRequest): number {
+  return request.usage.cacheRead + request.usage.freshInput + request.usage.cacheWrite;
+}
+
+/** What a ledger ranks by: cost, falling back to tokens when nothing is priced. */
+export function ledgerValue(
+  item: { readonly costUsd: number | null; readonly tokens: number },
+  measure: "tokens" | "cost",
+): number {
+  return measure === "cost" ? (item.costUsd ?? 0) : item.tokens;
+}
+
+/**
+ * Groups the thread's model requests so the costliest kind of work leads. A request that
+ * called several tools is split across them by call count, so shares add up to the total.
+ */
+export function costLedger(
+  rows: readonly TraceRow[],
+  grouping: LedgerGrouping,
+  measure: "tokens" | "cost",
+): LedgerGroup[] {
+  interface Draft {
+    label: string | null;
+    unattributed: boolean;
+    requestIds: Set<string>;
+    contextSum: number;
+    usage: TraceUsageParts;
+    costParts: TraceUsageParts | null;
+    entries: LedgerEntry[];
+  }
+  const drafts = new Map<string, Draft>();
+  const draftFor = (key: string, label: string | null, unattributed = false) => {
+    let draft = drafts.get(key);
+    if (draft === undefined) {
+      draft = {
+        label,
+        unattributed,
+        requestIds: new Set(),
+        contextSum: 0,
+        usage: ZERO_PARTS,
+        costParts: null,
+        entries: [],
+      };
+      drafts.set(key, draft);
+    }
+    return draft;
+  };
+  const turns = rows.filter((row) => row.kind === "turn");
+  turns.forEach((turn, index) => {
+    const turnIndex = index + 1;
+    const requests = turn.requests ?? [];
+    if (turn.usage !== null) {
+      let usage = turn.usage;
+      let costParts = turn.costParts;
+      for (const request of requests) {
+        usage = subtractParts(usage, request.usage);
+        if (costParts !== null && request.costParts !== null) {
+          costParts = subtractParts(costParts, request.costParts);
+        }
+      }
+      if (sumParts(usage) > 0) {
+        const draft =
+          grouping === "turn"
+            ? draftFor(turn.id, turn.label)
+            : draftFor("unattributed", null, true);
+        draft.usage = addParts(draft.usage, usage);
+        if (costParts !== null)
+          draft.costParts = addParts(draft.costParts ?? ZERO_PARTS, costParts);
+      }
+    }
+    for (const request of requests) {
+      const shares: Array<readonly [string, string | null, number]> = [];
+      if (grouping === "tool") {
+        const counts = new Map<string, number>();
+        for (const tool of request.tools) counts.set(tool, (counts.get(tool) ?? 0) + 1);
+        if (counts.size === 0) shares.push(["", null, 1]);
+        for (const [tool, count] of counts) {
+          shares.push([`tool:${tool}`, tool, count / request.tools.length]);
+        }
+      } else if (grouping === "turn") {
+        shares.push([turn.id, turn.label, 1]);
+      } else if (grouping === "model") {
+        shares.push([`model:${request.model}`, request.model, 1]);
+      } else {
+        shares.push([request.id, request.tools.length > 0 ? request.tools.join(", ") : null, 1]);
+      }
+      for (const [key, label, weight] of shares) {
+        const draft = draftFor(key, label);
+        draft.requestIds.add(request.id);
+        draft.contextSum += requestContext(request);
+        draft.usage = addParts(draft.usage, scaleParts(request.usage, weight));
+        if (request.costParts !== null) {
+          draft.costParts = addParts(
+            draft.costParts ?? ZERO_PARTS,
+            scaleParts(request.costParts, weight),
+          );
+        }
+        draft.entries.push({ request, turnIndex, turnLabel: turn.label, weight });
+      }
+    }
+  });
+  const entryValue = (entry: LedgerEntry) =>
+    measure === "cost"
+      ? (entry.request.costUsd ?? 0) * entry.weight
+      : entry.request.tokens * entry.weight;
+  return [...drafts]
+    .map(([key, draft]) => ({
+      key,
+      label: draft.label,
+      unattributed: draft.unattributed,
+      requestCount: draft.requestIds.size,
+      avgContext: draft.requestIds.size > 0 ? draft.contextSum / draft.requestIds.size : null,
+      usage: draft.usage,
+      tokens: sumParts(draft.usage),
+      costParts: draft.costParts,
+      costUsd: draft.costParts === null ? null : sumParts(draft.costParts),
+      entries: draft.entries.sort((left, right) => entryValue(right) - entryValue(left)),
+    }))
+    .sort(
+      (left, right) =>
+        ledgerValue(right, measure) - ledgerValue(left, measure) || right.tokens - left.tokens,
+    );
 }
