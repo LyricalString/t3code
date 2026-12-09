@@ -21,8 +21,8 @@ import { Link } from "@tanstack/react-router";
 import { groupBy } from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
-import { ChevronDownIcon, TrendingUpIcon } from "lucide-react";
-import { useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import { ChevronDownIcon, ChevronRightIcon, TrendingUpIcon } from "lucide-react";
+import { useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";
@@ -365,8 +365,10 @@ export function ThreadDetailsContext({
   );
 }
 
+const CONTEXT_BREAKDOWN_OPEN_KEY = "t3code:thread-details:context-breakdown-open";
+
 type ThreadContextBreakdown = Parameters<typeof useLiveContextUsage>[0] &
-  Omit<ComponentProps<typeof ContextUsageGrid>, "usage">;
+  Omit<ComponentProps<typeof ContextUsageGrid>, "usage" | "open" | "panelId">;
 
 /** Once the agent reports its own window, the bar uses it too so both always add up. */
 function LiveThreadDetailsContext({
@@ -377,6 +379,8 @@ function LiveThreadDetailsContext({
   readonly breakdown: ThreadContextBreakdown;
 }) {
   const live = useLiveContextUsage(breakdown);
+  const panelId = useId();
+  const [open, setOpen] = useLocalStorage(CONTEXT_BREAKDOWN_OPEN_KEY, true, Schema.Boolean);
   if (live === null) return <ThreadDetailsContextBody usage={usage} />;
   const usedPercentage = Math.min(100, (live.totalTokens / live.maxTokens) * 100);
   return (
@@ -390,9 +394,12 @@ function LiveThreadDetailsContext({
         remainingPercentage: 100 - usedPercentage,
         autoCompactThreshold: live.autoCompactThreshold ?? null,
       }}
+      toggle={{ open, panelId, onToggle: () => setOpen(!open) }}
     >
       <ContextUsageGrid
         usage={live}
+        open={open}
+        panelId={panelId}
         isCompacting={breakdown.isCompacting}
         onCompact={breakdown.onCompact}
       />
@@ -402,9 +409,11 @@ function LiveThreadDetailsContext({
 
 function ThreadDetailsContextBody({
   usage,
+  toggle,
   children,
 }: {
   readonly usage: ContextWindowSnapshot;
+  readonly toggle?: UsageRowToggle;
   readonly children?: ReactNode;
 }) {
   const maxTokens = usage.maxTokens != null && usage.maxTokens > 0 ? usage.maxTokens : null;
@@ -436,6 +445,7 @@ function ThreadDetailsContextBody({
           tone={used === null ? null : used >= 90 ? "error" : used >= 80 ? "warning" : null}
           tick={tick}
           muted
+          {...(toggle ? { toggle } : {})}
           value={
             maxTokens !== null
               ? `${usedTokens} / ${formatContextWindowTokens(maxTokens, locale)}`
@@ -649,6 +659,12 @@ function LimitRow({
   );
 }
 
+interface UsageRowToggle {
+  readonly open: boolean;
+  readonly panelId: string;
+  readonly onToggle: () => void;
+}
+
 /** One label, hairline, and value row; the whole row opens the details tooltip. With `opensUsage` it links to the usage page. */
 export function UsageRow({
   label,
@@ -661,6 +677,7 @@ export function UsageRow({
   tooltip,
   muted = false,
   opensUsage = false,
+  toggle,
 }: {
   readonly label: string;
   /** Bar fill from 0 to 100. Null hides the bar. */
@@ -675,6 +692,8 @@ export function UsageRow({
   readonly tooltip: ReactNode;
   readonly muted?: boolean;
   readonly opensUsage?: boolean;
+  /** Makes the row a button that shows or hides the panel below it. */
+  readonly toggle?: UsageRowToggle;
 }) {
   const gt = useGT();
   // A description is only read on focus, so NVDA browse mode would skip these details.
@@ -682,7 +701,7 @@ export function UsageRow({
     "aria-label": [gt`${{ label }}: ${{ value: ariaValue }}`, ...description].join(". "),
     className: cn(
       "col-span-3 grid h-6 grid-cols-subgrid items-center rounded-lg px-2.5 outline-none hover:bg-black/[0.035] focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring data-popup-open:bg-black/[0.035] dark:hover:bg-white/[0.08] dark:data-popup-open:bg-white/[0.08]",
-      opensUsage
+      opensUsage || toggle
         ? "group cursor-pointer active:bg-black/[0.06] dark:active:bg-white/[0.12]"
         : "cursor-default",
     ),
@@ -693,13 +712,27 @@ export function UsageRow({
         render={
           opensUsage ? (
             <Link to="/usage" onClick={openUsageLimits} {...rowProps} />
+          ) : toggle ? (
+            <button
+              type="button"
+              aria-expanded={toggle.open}
+              aria-controls={toggle.panelId}
+              onClick={toggle.onToggle}
+              {...rowProps}
+            />
           ) : (
             <div tabIndex={0} {...rowProps} />
           )
         }
       >
-        <span className="max-w-28 truncate text-muted-foreground group-hover:text-foreground">
-          {label}
+        <span className="flex max-w-28 items-center gap-1 text-muted-foreground group-hover:text-foreground">
+          <span className="truncate">{label}</span>
+          {toggle ? (
+            <ChevronRightIcon
+              aria-hidden
+              className={cn("size-3 shrink-0 transition-transform", toggle.open && "rotate-90")}
+            />
+          ) : null}
         </span>
         {fill !== null ? (
           <span className="relative h-[3px] rounded-full bg-muted-foreground/30 dark:bg-muted-foreground/20 forced-colors:outline">
