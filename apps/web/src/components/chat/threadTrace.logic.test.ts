@@ -20,6 +20,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   commandHead,
+  costLedger,
   majorSinks,
   distinctLabels,
   deriveThreadTrace,
@@ -837,5 +838,43 @@ describe("distinctLabels", () => {
     const labels = ["git add src/a.ts", "git add src/b.ts"];
     expect(distinctLabels(labels)).toBe(labels);
     expect(distinctLabels(["only one"])).toEqual(["only one"]);
+  });
+});
+
+describe("costLedger", () => {
+  it("splits a request across the tools it called, so shares add up to the total", () => {
+    const projection = makeProjection({
+      runs: [makeRun({ id: "run-1", ordinal: 1, startedAt: "2026-01-01T00:00:00Z" })],
+      items: [userMessage("run-1", "One")],
+      providerTurns: [
+        makeProviderTurn({
+          id: "turn-1",
+          runId: "run-1",
+          ordinal: 1,
+          requests: [
+            {
+              id: "req-1",
+              model: "m",
+              inputTokens: 300,
+              outputTokens: 0,
+              tools: ["Read", "Read", "Bash"],
+            },
+            { id: "req-2", model: "m", inputTokens: 100, outputTokens: 0 },
+          ],
+        }),
+      ],
+    });
+    const prices = { m: { inputCostPerMillionTokens: 1, outputCostPerMillionTokens: 1 } };
+    const trace = deriveThreadTrace(projection, NOW, undefined, prices);
+
+    const groups = costLedger(trace.rows, "tool", "cost");
+
+    expect(groups.map((group) => [group.label, group.tokens, group.requestCount])).toEqual([
+      ["Read", 200, 1],
+      ["Bash", 100, 1],
+      [null, 100, 1],
+    ]);
+    const total = groups.reduce((sum, group) => sum + (group.costUsd ?? 0), 0);
+    expect(total).toBeCloseTo(trace.costUsd ?? 0, 12);
   });
 });

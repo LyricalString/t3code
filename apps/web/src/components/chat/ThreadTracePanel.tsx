@@ -1,3 +1,4 @@
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useNavigate } from "@tanstack/react-router";
 import type {
   EnvironmentId,
@@ -23,7 +24,10 @@ import { Button } from "../ui/button";
 import { Toggle, ToggleGroup } from "../ui/toggle-group";
 import { roundCostUsd } from "./threadCost.logic";
 import {
+  costLedger,
   distinctLabels,
+  ledgerValue,
+  requestContext,
   foldedAxis,
   IDLE_GAP_MS,
   isFailedStatus,
@@ -31,6 +35,7 @@ import {
   majorSinks,
   turnLanes,
   type FoldedAxis,
+  type LedgerGrouping,
   type TraceCategory,
   type TraceMeasure,
   type TraceRow,
@@ -43,6 +48,20 @@ const AGENT_SINKS = 5;
 const SINK_PAGE = 8;
 const SINK_STEPS = 10;
 const REQUEST_PAGE = 40;
+const LEDGER_PAGE = 12;
+const LEDGER_TOP = 4;
+
+const SHARE_LABEL = msg({ context: "a row's fraction of the total, as a column heading" })`Share`;
+
+const LEDGER_GROUPINGS: ReadonlyArray<{
+  readonly value: LedgerGrouping;
+  readonly label: string | Msg;
+}> = [
+  { value: "tool", label: msg({ context: "group model requests by the tools they called" })`Tool` },
+  { value: "turn", label: msg({ context: "group model requests by turn" })`Turn` },
+  { value: "model", label: msg({ context: "group model requests by model" })`Model` },
+  { value: "request", label: msg({ context: "list model requests one by one" })`Request` },
+];
 
 const STATUS_LABELS = {
   preparing: msg({ context: "a turn that is setting up" })`Preparing`,
@@ -250,6 +269,7 @@ export function ThreadTracePanel({
     if (!abort.signal.aborted) setLoadingAll(false);
   };
   const [pickedMeasure, setMeasure] = useState<TraceMeasure | null>(null);
+  const [grouping, setGrouping] = useState<LedgerGrouping>("tool");
   const [toggledTurns, setOpenTurns] = useState<ReadonlySet<string> | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -311,6 +331,11 @@ export function ThreadTracePanel({
   const totalCost = sumKnown([ownCost, ...delegated.map((agent) => roundedCost(agent.costUsd))]);
   const totalTokens = sumKnown([trace.tokens, ...delegated.map((agent) => agent.tokens)]);
   const quietMs = trace.durationMs - trace.activeMs;
+  const allRequests = turns.flatMap((turn) => turn.requests ?? []);
+  const avgContext =
+    allRequests.length > 0
+      ? allRequests.reduce((sum, request) => sum + requestContext(request), 0) / allRequests.length
+      : null;
 
   const summaryParts =
     measure === "time"
@@ -353,11 +378,6 @@ export function ThreadTracePanel({
             </div>
           ) : null}
           <dl className="mb-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-border/60 bg-border/60 sm:grid-cols-6">
-            <Stat label={gt`Active time`} value={formatDuration(trace.activeMs, resolve)}>
-              {quietMs > IDLE_GAP_MS
-                ? gt`+${{ quiet: formatDuration(roundQuiet(quietMs), resolve) }} quiet`
-                : null}
-            </Stat>
             <Stat
               label={gt`Cost`}
               value={totalCost === null ? "-" : formatUsdPrecise(totalCost, locale)}
@@ -370,21 +390,47 @@ export function ThreadTracePanel({
               label={gt`Tokens`}
               value={totalTokens === null ? "-" : formatTokens(totalTokens)}
             />
+            <Stat label={gt`Model requests`} value={String(trace.requestCount)}>
+              {avgContext === null ? null : gt`avg ${{ tokens: formatTokens(avgContext) }} context`}
+            </Stat>
+            <Stat label={gt`Active time`} value={formatDuration(trace.activeMs, resolve)}>
+              {quietMs > IDLE_GAP_MS
+                ? gt`+${{ quiet: formatDuration(roundQuiet(quietMs), resolve) }} quiet`
+                : null}
+            </Stat>
             <Stat label={gt`Turns`} value={String(trace.turnCount)} />
             <Stat label={gt`Tool calls`} value={String(trace.stepCount)}>
               {trace.failedCount > 0 ? (
                 <span className="text-destructive">{gt`${{ count: trace.failedCount }} failed`}</span>
               ) : null}
             </Stat>
-            <Stat label={gt`Sub-agents`} value={String(trace.agents.length)}>
-              {delegated.length > 0 ? gt`${{ count: delegated.length }} delegated` : null}
-            </Stat>
           </dl>
 
-          <div className="mb-3 flex items-center gap-3">
+          <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+            {measure !== "time" && trace.requestCount > 0 ? (
+              <div className="flex items-center gap-2">
+                <span className="text-2xs text-muted-foreground">
+                  <T>Group by</T>
+                </span>
+                <ToggleGroup
+                  aria-label={gt`Group cost by`}
+                  value={[grouping]}
+                  onValueChange={(value) => {
+                    const next = LEDGER_GROUPINGS.find((entry) => entry.value === value[0]);
+                    if (next) setGrouping(next.value);
+                  }}
+                >
+                  {LEDGER_GROUPINGS.map((entry) => (
+                    <Toggle key={entry.value} value={entry.value}>
+                      {resolve(entry.label)}
+                    </Toggle>
+                  ))}
+                </ToggleGroup>
+              </div>
+            ) : null}
             <ToggleGroup
               aria-label={gt`Trace measure`}
-              className="shrink-0"
+              className="ms-auto shrink-0"
               value={[measure]}
               onValueChange={(value) => {
                 const next = value[0];
@@ -401,6 +447,8 @@ export function ThreadTracePanel({
                 <T>Cost</T>
               </Toggle>
             </ToggleGroup>
+          </div>
+          <div className="mb-3 empty:hidden">
             <MeasureNote trace={trace} measure={measure} locale={locale} />
           </div>
 
@@ -422,7 +470,16 @@ export function ThreadTracePanel({
             </section>
           ) : null}
 
-          <ByModelSection trace={trace} locale={locale} />
+          {measure === "time" ? null : (
+            <LedgerSection
+              trace={trace}
+              grouping={trace.requestCount > 0 ? grouping : "turn"}
+              measure={measure}
+              ownCost={ownCost}
+              locale={locale}
+              resolve={resolve}
+            />
+          )}
 
           <AgentsSection
             trace={trace}
@@ -432,15 +489,17 @@ export function ThreadTracePanel({
             resolve={resolve}
           />
 
-          <TimeSinks
-            trace={trace}
-            selectedId={selectedId}
-            onSelect={select}
-            threadRef={threadRef}
-            measure={measure}
-            locale={locale}
-            resolve={resolve}
-          />
+          {measure === "time" ? (
+            <TimeSinks
+              trace={trace}
+              selectedId={selectedId}
+              onSelect={select}
+              threadRef={threadRef}
+              measure={measure}
+              locale={locale}
+              resolve={resolve}
+            />
+          ) : null}
 
           <h3 className="mb-1 px-2 text-xs font-medium text-foreground">
             <T>Turns</T>
@@ -614,68 +673,263 @@ function MeasureNote({
   );
 }
 
-/** Mixed threads only: one row per model, so a provider switch or fallback stays visible. */
-function ByModelSection({
+/** Ranks what the model was doing when it spent, so the costliest pattern leads. */
+function LedgerSection({
   trace,
+  grouping,
+  measure,
+  ownCost,
   locale,
+  resolve,
 }: {
   readonly trace: ThreadTrace;
+  readonly grouping: LedgerGrouping;
+  readonly measure: "tokens" | "cost";
+  readonly ownCost: number | null;
   readonly locale: string;
+  readonly resolve: MessageResolver;
 }) {
   const gt = useGT();
-  if (trace.models.length <= 1) return null;
-  const totalTokens = trace.models.reduce((sum, model) => sum + model.tokens, 0);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [showAllGroups, setShowAllGroups] = useState(false);
+  const [showAllEntries, setShowAllEntries] = useState(false);
+  const groups = costLedger(trace.rows, grouping, measure);
+  if (groups.length === 0) return null;
+  const total = groups.reduce((sum, group) => sum + ledgerValue(group, measure), 0);
+  const biggest = Math.max(0, ...groups.map((group) => ledgerValue(group, measure)));
+  const shown = showAllGroups ? groups : groups.slice(0, LEDGER_PAGE);
+  const format = (value: number | null) =>
+    value === null
+      ? null
+      : measure === "cost"
+        ? formatUsdPrecise(value, locale)
+        : formatTokens(Math.round(value));
+  const answerLabel = gt`Answer, no tool`;
+  const unattributedLabel = gt`Not reported per request`;
+  const mono = grouping === "tool" || grouping === "request";
+  const grid =
+    "grid w-full grid-cols-[minmax(0,1fr)_4.5rem_2.5rem] items-center gap-x-3 sm:grid-cols-[minmax(0,1fr)_4rem_5rem_8rem_4.5rem_2.5rem]";
+  const hidden = "hidden sm:block";
   return (
     <section className="mb-5">
-      <h3 className="mb-1 flex items-baseline justify-between gap-2 px-2 text-xs font-medium text-foreground">
-        <T>By model</T>
-        {trace.requestCount > 0 ? (
-          <span className="text-2xs font-normal text-muted-foreground tabular-nums">
-            {gt`${{ count: trace.requestCount }} model requests`}
+      <h3 className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 px-2 text-xs font-medium text-foreground">
+        <span>
+          <T>This thread</T>
+          {measure === "cost" && ownCost !== null ? (
+            <span className="ms-1.5 text-muted-foreground tabular-nums">
+              {formatUsdPrecise(ownCost, locale)}
+            </span>
+          ) : null}
+        </span>
+        {trace.agents.some((agent) => agent.delegated) ? (
+          <span className="text-2xs font-normal text-muted-foreground">
+            <T>Sub-agents with their own thread are counted under Who spent it.</T>
           </span>
         ) : null}
       </h3>
+      <div
+        className={cn(
+          grid,
+          "px-2 pt-1 pb-1 text-3xs font-medium tracking-wide text-muted-foreground uppercase",
+        )}
+      >
+        <span className="truncate">
+          <T>What the model was doing</T>
+        </span>
+        <span className={cn(hidden, "text-end")}>
+          <T>Requests</T>
+        </span>
+        <span className={cn(hidden, "text-end")}>
+          <T>Avg context</T>
+        </span>
+        <span className={hidden}>
+          <T>Billing split</T>
+        </span>
+        <span className="text-end">{measure === "cost" ? <T>Cost</T> : <T>Tokens</T>}</span>
+        <span className="text-end">{resolve(SHARE_LABEL)}</span>
+      </div>
       <ul className="flex flex-col">
-        {trace.models.map((model) => {
-          const share = totalTokens > 0 ? model.tokens / totalTokens : 0;
+        {shown.map((group) => {
+          const value = ledgerValue(group, measure);
+          const open = openKey === group.key;
+          const expandable = group.entries.length > 0;
+          const entries = showAllEntries ? group.entries : group.entries.slice(0, LEDGER_TOP);
+          const label = group.unattributed
+            ? unattributedLabel
+            : grouping === "request"
+              ? `${group.entries[0]?.turnIndex ?? ""} · ${group.label ?? answerLabel}`
+              : (group.label ?? answerLabel);
           return (
-            <li key={model.model} className="flex min-h-8 items-center gap-3 px-2 text-xs">
-              <span className="min-w-0 flex-1 truncate font-medium text-foreground">
-                {model.model}
-              </span>
-              <span className="flex w-16 shrink-0 flex-col gap-0.5">
-                <span aria-hidden className="h-1.5 rounded-xs bg-muted/40">
-                  {share > 0 ? (
-                    <span
-                      className="block h-full min-w-0.5 rounded-xs bg-foreground/35"
-                      style={{ width: `${share * 100}%` }}
+            <li key={group.key}>
+              <button
+                type="button"
+                aria-expanded={expandable ? open : undefined}
+                disabled={!expandable}
+                className={cn(
+                  grid,
+                  "min-h-8 rounded-sm px-2 py-1 text-start text-xs outline-none",
+                  "enabled:hover:bg-accent/30 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  open && "bg-accent/20",
+                )}
+                onClick={() => {
+                  setOpenKey(open ? null : group.key);
+                  setShowAllEntries(false);
+                }}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <ChevronRightIcon
+                    aria-hidden
+                    className={cn(
+                      "size-3.5 shrink-0 text-muted-foreground/70",
+                      open && "rotate-90",
+                      !expandable && "invisible",
+                    )}
+                  />
+                  <span
+                    className={cn(
+                      "min-w-0 truncate font-medium text-foreground",
+                      mono && group.label !== null && !group.unattributed && "font-mono",
+                    )}
+                  >
+                    {label}
+                  </span>
+                </span>
+                <span className={cn(hidden, "text-end text-2xs text-foreground/85 tabular-nums")}>
+                  {group.requestCount > 0 ? group.requestCount : "-"}
+                </span>
+                <span className={cn(hidden, "text-end text-2xs text-foreground/85 tabular-nums")}>
+                  {group.avgContext === null ? "-" : formatTokens(Math.round(group.avgContext))}
+                </span>
+                <span className={cn(hidden, "h-2")}>
+                  {biggest > 0 && value > 0 ? (
+                    <StackedBar
+                      parts={usageStack(
+                        measure === "cost" ? group.costParts : group.usage,
+                        resolve,
+                      )}
+                      className="h-2"
                     />
                   ) : null}
                 </span>
-                <span className="text-end text-3xs text-muted-foreground tabular-nums">
-                  {formatPercent(share, 0)}
+                <span
+                  className={cn(
+                    "text-end text-2xs font-medium tabular-nums",
+                    measure === "cost" && group.costUsd === null
+                      ? "text-muted-foreground/70"
+                      : "text-foreground",
+                  )}
+                >
+                  {measure === "cost" && group.costUsd === null ? <T>Unpriced</T> : format(value)}
                 </span>
-              </span>
-              <span className="w-16 shrink-0 text-end text-2xs text-foreground/85 tabular-nums">
-                {formatTokens(model.tokens)}
-              </span>
-              <span
-                className={cn(
-                  "w-20 shrink-0 text-end text-2xs tabular-nums",
-                  model.costUsd === null ? "text-muted-foreground/70" : "text-foreground/85",
-                )}
-              >
-                {model.costUsd === null ? <T>Unpriced</T> : formatUsdPrecise(model.costUsd, locale)}
-              </span>
+                <span className="text-end text-2xs text-muted-foreground tabular-nums">
+                  {total > 0 ? formatPercent(value / total, 0) : "-"}
+                </span>
+              </button>
+              {open ? (
+                <div className="mb-2 ms-6 border-s border-border/60 py-1 ps-3 text-2xs">
+                  <p className="pb-1 text-3xs text-muted-foreground">
+                    {gt`Most expensive of ${{ count: group.entries.length }} requests`}
+                  </p>
+                  <div className="grid grid-cols-[minmax(0,1fr)_4.5rem] sm:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem] gap-x-3 pb-0.5 text-3xs font-medium tracking-wide text-muted-foreground uppercase">
+                    <span>
+                      <T>Turn</T>
+                    </span>
+                    <span className="hidden text-end sm:block">
+                      <T>Context</T>
+                    </span>
+                    <span className="hidden text-end sm:block">
+                      <T>Output</T>
+                    </span>
+                    <span className="text-end">
+                      {measure === "cost" ? <T>Cost</T> : <T>Tokens</T>}
+                    </span>
+                  </div>
+                  <ol className="flex flex-col">
+                    {entries.map((entry) => {
+                      const tools = entry.request.tools;
+                      const detail = [
+                        grouping === "model" || grouping === "request" ? null : entry.request.model,
+                        grouping !== "tool" && tools.length > 0 ? tools.join(", ") : null,
+                      ].filter((part) => part !== null);
+                      const own =
+                        measure === "cost"
+                          ? entry.request.costUsd === null
+                            ? null
+                            : entry.request.costUsd * entry.weight
+                          : entry.request.tokens * entry.weight;
+                      return (
+                        <li
+                          key={entry.request.id}
+                          className="grid grid-cols-[minmax(0,1fr)_4.5rem] sm:grid-cols-[minmax(0,1fr)_4.5rem_4.5rem_4.5rem] items-baseline gap-x-3 py-0.5 tabular-nums"
+                        >
+                          <span className="min-w-0 truncate text-foreground/85">
+                            {`${entry.turnIndex} · ${entry.turnLabel}`}
+                            {detail.length > 0 ? (
+                              <span className="text-muted-foreground/70">
+                                {` · ${detail.join(" · ")}`}
+                              </span>
+                            ) : null}
+                          </span>
+                          <span className="hidden text-end text-muted-foreground sm:block">
+                            {formatTokens(requestContext(entry.request))}
+                          </span>
+                          <span className="hidden text-end text-muted-foreground sm:block">
+                            {formatTokens(entry.request.usage.output)}
+                          </span>
+                          {entry.weight < 1 ? (
+                            <Tooltip>
+                              <TooltipTrigger
+                                render={
+                                  <span className="text-end text-foreground/85 underline decoration-dotted underline-offset-2" />
+                                }
+                              >
+                                {own === null ? <T>Unpriced</T> : format(own)}
+                              </TooltipTrigger>
+                              <TooltipPopup side="top">
+                                <T>Share of a request that also called other tools</T>
+                              </TooltipPopup>
+                            </Tooltip>
+                          ) : (
+                            <span className="text-end text-foreground/85">
+                              {own === null ? <T>Unpriced</T> : format(own)}
+                            </span>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ol>
+                  {entries.length < group.entries.length ? (
+                    <button
+                      type="button"
+                      className="rounded-sm pt-0.5 text-2xs text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowAllEntries(true)}
+                    >
+                      {gt`Show all ${{ count: group.entries.length }}`}
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </li>
           );
         })}
       </ul>
-      {trace.unpricedTokens > 0 ? (
-        <p className="px-2 pt-1 text-3xs text-muted-foreground">
-          {gt`${{ tokens: formatTokens(trace.unpricedTokens) }} tokens have no known price and are left out of cost.`}
-        </p>
+      {shown.length < groups.length ? (
+        <button
+          type="button"
+          className="rounded-sm px-2 pt-1 text-2xs text-muted-foreground hover:text-foreground"
+          onClick={() => setShowAllGroups(true)}
+        >
+          {gt`Show all ${{ count: groups.length }}`}
+        </button>
       ) : null}
+      <p className="px-2 pt-1 text-3xs text-muted-foreground">
+        {grouping === "tool" ? (
+          <T>A request is billed to the tools it called, split by call when it called several.</T>
+        ) : null}{" "}
+        {trace.unpricedTokens > 0
+          ? gt`${{ tokens: formatTokens(trace.unpricedTokens) }} tokens have no known price and are left out of cost.`
+          : null}
+      </p>
     </section>
   );
 }
