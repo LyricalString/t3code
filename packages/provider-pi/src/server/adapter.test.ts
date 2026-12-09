@@ -2160,13 +2160,14 @@ describe("PiAdapter", () => {
       const { fake, harness, thread } = yield* openPi();
       yield* thread.startTurn("Hello pi");
       yield* fake.takeRequest("prompt");
-      const assistantEnd = (usage: Record<string, number>) => ({
+      const assistantEnd = (responseId: string, usage: Record<string, number>) => ({
         type: "message_end",
         message: {
           role: "assistant",
           provider: "anthropic",
           model: "claude-haiku-4-5",
-          content: [],
+          responseId,
+          content: [{ type: "toolCall", id: "call-1", name: "bash" }],
           usage,
         },
       });
@@ -2175,9 +2176,15 @@ describe("PiAdapter", () => {
         pi.promptAck(),
         pi.agentStart,
         pi.assistantStart,
-        assistantEnd({ input: 10, cacheRead: 0, cacheWrite: 41_825, output: 130 }),
+        assistantEnd("resp-1", {
+          input: 10,
+          cacheRead: 0,
+          cacheWrite: 41_825,
+          output: 130,
+          reasoning: 20,
+        }),
         pi.assistantStart,
-        assistantEnd({ input: 8, cacheRead: 41_825, cacheWrite: 173, output: 46 }),
+        assistantEnd("resp-2", { input: 8, cacheRead: 41_825, cacheWrite: 173, output: 46 }),
         pi.agentEnd(),
         pi.settled(),
       );
@@ -2192,7 +2199,16 @@ describe("PiAdapter", () => {
         cachedInputTokens: 41_825,
         cacheCreationTokens: 41_998,
         outputTokens: 176,
+        reasoningTokens: 20,
+        models: ["anthropic/claude-haiku-4-5"],
       });
+      assert.deepStrictEqual(
+        completed.providerTurn.turnTokenUsage?.requests?.map((r) => [r.id, r.model, r.tools]),
+        [
+          ["resp-1", "anthropic/claude-haiku-4-5", ["bash"]],
+          ["resp-2", "anthropic/claude-haiku-4-5", ["bash"]],
+        ],
+      );
     }),
   );
 

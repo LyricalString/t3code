@@ -735,7 +735,13 @@ export const make = Effect.gen(function* () {
     yield* ensureRates(false);
     const aliases = resolveModelAliases(settings?.usageModelAliases ?? {});
     const overrides = settings?.usagePriceOverrides ?? {};
-    const priced = models.map((model) => aliases.get(model) ?? model);
+    // Routed ids (`verda-inference/deepseek-…`) fall back to the bare name Usage lists them under.
+    const overrideKey = (model: string) => {
+      if (Object.hasOwn(overrides, model)) return model;
+      const bare = model.slice(model.lastIndexOf("/") + 1);
+      return Object.hasOwn(overrides, bare) ? bare : model;
+    };
+    const priced = models.map((model) => overrideKey(aliases.get(model) ?? model));
     yield* refreshForUnlistedModels(
       new Set(priced.filter((model) => !Object.hasOwn(overrides, model))),
     );

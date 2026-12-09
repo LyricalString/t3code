@@ -1082,7 +1082,13 @@ describe("UsageService", () => {
       const { home, settings } = yield* setup;
       const prices = yield* Effect.gen(function* () {
         const service = yield* UsageService.make;
-        return yield* service.modelPrices(["listed", "preview", "custom", "unknown"]);
+        return yield* service.modelPrices([
+          "listed",
+          "preview",
+          "custom",
+          "router/custom",
+          "unknown",
+        ]);
       }).pipe(
         Effect.scoped,
         Effect.provide(
@@ -1107,7 +1113,13 @@ describe("UsageService", () => {
         ),
       );
       const listed = prices["listed"];
-      assert.deepStrictEqual(Object.keys(prices).sort(), ["custom", "listed", "preview"]);
+      assert.deepStrictEqual(Object.keys(prices).sort(), [
+        "custom",
+        "listed",
+        "preview",
+        "router/custom",
+      ]);
+      assert.deepStrictEqual(prices["router/custom"], prices["custom"]);
       assert.deepStrictEqual(prices["preview"], listed);
       assert.deepStrictEqual(prices["custom"], {
         inputCostPerMillionTokens: 1,

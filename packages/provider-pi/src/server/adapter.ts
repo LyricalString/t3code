@@ -31,6 +31,7 @@ import {
   type ProviderInstanceId,
   type MessageId,
   type OrchestrationV2ProviderTurnTokenUsage,
+  type TurnRequestTokenUsage,
   type TurnTokenUsage,
 } from "@t3tools/contracts";
 import type { PiSettings } from "../settings.ts";
@@ -67,6 +68,7 @@ import {
 } from "@t3tools/provider-core/server/mcpToolPresentation";
 import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderSessions";
 import { parsePiCompactCommand, type PiCompactCommand } from "./commands.ts";
+import { piRequestTokenUsage, piTurnTokenUsage } from "./turnTokenUsage.ts";
 import { mergeProviderInstanceEnvironment } from "@t3tools/provider-core/server/instanceEnvironment";
 import * as IdAllocator from "@t3tools/provider-core/server/IdAllocator";
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
@@ -347,6 +349,8 @@ interface ActivePiTurn {
     output: number;
   };
   usedSubagents: boolean;
+  /** Finished assistant messages this turn, oldest first. */
+  readonly requests: Array<TurnRequestTokenUsage>;
   settleProbeGeneration: number;
   /** An extension may start compaction immediately after Pi emits agent_settled. */
   settleWhenIdle: boolean;
@@ -1151,6 +1155,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
           Effect.orElseSucceed(() => undefined),
         );
 
+      const liveTurnTokenUsage = (turn: ActivePiTurn) => {
+        const turnTokenUsage = piTurnTokenUsage(turn.requests, "running", false);
+        return turnTokenUsage === undefined ? {} : { turnTokenUsage };
+      };
+
       /**
        * Pi attaches the current message's cumulative usage to every streaming update (0.84.2+).
        */
@@ -1178,6 +1187,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             threadId: turn.turnInput.threadId,
             providerTurn: {
               ...turn.providerTurn,
+              ...liveTurnTokenUsage(turn),
               tokenUsage: {
                 usedTokens,
                 maxTokens: contextWindow,
@@ -2316,7 +2326,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             status,
             completedAt,
             ...(tokenUsage === undefined ? {} : { tokenUsage }),
-            turnTokenUsage: turnTokenUsage(turn, status),
+            // Upstream's totals win; ours add the request list, models and reasoning tokens.
+            turnTokenUsage: {
+              ...piTurnTokenUsage(turn.requests, status, true),
+              ...turnTokenUsage(turn, status),
+            },
             ...(turn.reportedModel === undefined ? {} : { model: turn.reportedModel }),
           },
         });
@@ -2690,6 +2704,11 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
             if (reportedProvider && reportedModelId) {
               turn.reportedModel = `${reportedProvider}/${reportedModelId}`;
             }
+            const request = piRequestTokenUsage(
+              message,
+              `${DateTime.toEpochMillis(turn.startedAt)}:${turn.requests.length}`,
+            );
+            if (request !== undefined) turn.requests.push(request);
             const stopReason = recordString(message, "stopReason");
             if (stopReason !== undefined && stopReason !== "toolUse") {
               for (const [toolCallId, toolName] of turn.streamedToolCalls) {
@@ -4397,6 +4416,7 @@ export const makePiAdapter = Effect.fn("makePiAdapter")(function* (options: PiAd
               lastMessageUsage: undefined,
               usage: { messages: 0, counted: 0, input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
               usedSubagents: false,
+              requests: [],
               settleProbeGeneration: 0,
               settleWhenIdle: false,
               compactionCancelled: false,
