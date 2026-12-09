@@ -79,7 +79,7 @@ function AcpRegistryProviderIcon(props: {
 }
 
 export function ProviderIcon(props: ProviderIconProps) {
-  const brand = modelBrandForSlug(props.model);
+  const brand = modelBrandForSlug(props.model, props.provider);
   if (brand) {
     const size = props.size ?? 16;
     const corner = Math.max(8, Math.round(size * 0.6));
@@ -219,7 +219,7 @@ export function ProviderInstanceIcon(props: {
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const tab = providerInstanceTabMetrics(size);
   const corner = props.badgePlacement === "corner";
-  const badge = props.showBadge && !modelBrandForSlug(props.model) ? (
+  const badge = props.showBadge && !modelBrandForSlug(props.model, props.provider) ? (
     <View
       className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}
       style={{

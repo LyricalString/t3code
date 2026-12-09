@@ -130,7 +130,7 @@ export const ProviderInstanceIcon = memo(function ProviderInstanceIcon(props: {
   const [firstGlyph, ...restGlyphs] = isCustomEndpoint
     ? providerInstanceGlyphs(providerInstanceInitials(props.displayName))
     : [];
-  const modelBrand = modelBrandForSlug(props.model);
+  const modelBrand = modelBrandForSlug(props.model, props.driverKind);
   const acpRegistryIconUrl = resolveProviderInstanceAcpRegistryIconUrl({
     driverKind: props.driverKind,
     agentId: props.acpRegistryAgentId,
