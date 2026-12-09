@@ -79,7 +79,7 @@ function AcpRegistryProviderIcon(props: {
 }
 
 export function ProviderIcon(props: ProviderIconProps) {
-  const brand = modelBrandForSlug(props.model);
+  const brand = modelBrandForSlug(props.model, props.provider);
   if (brand) {
     const size = props.size ?? 16;
     const corner = Math.max(8, Math.round(size * 0.6));
@@ -221,7 +221,7 @@ export function ProviderInstanceIcon(props: {
           size={props.size}
         />
       </View>
-      {props.showBadge && !modelBrandForSlug(props.model) ? (
+      {props.showBadge && !modelBrandForSlug(props.model, props.provider) ? (
         // An absolute badge alone is capped at icon width and clips initials.
         <View
           pointerEvents="none"
