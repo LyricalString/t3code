@@ -3038,6 +3038,7 @@ describe("ClaudeAdapterV2 native session identity", () => {
     providerTurnOrdinal: number,
     nativeThreadHasTurns?: boolean,
     importedNativeThreadId?: string,
+    enteredWorktreeFrom?: string,
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -3057,7 +3058,11 @@ describe("ClaudeAdapterV2 native session identity", () => {
           yield* fileSystem.makeDirectory(projectDir, { recursive: true });
           yield* fileSystem.writeFileString(
             path.join(projectDir, `${importedNativeThreadId}.jsonl`),
-            `{"type":"user","message":{"role":"user","content":"hello"},"sessionId":"${importedNativeThreadId}"}\n`,
+            `{"type":"user","message":{"role":"user","content":"hello"},"sessionId":"${importedNativeThreadId}"}\n${
+              enteredWorktreeFrom === undefined
+                ? ""
+                : `{"type":"worktree-state","worktreeSession":{"originalCwd":"${enteredWorktreeFrom}","worktreePath":"${enteredWorktreeFrom}/.claude/worktrees/old"},"sessionId":"${importedNativeThreadId}"}\n`
+            }`,
           );
         }
         const openedQueries: Array<ClaudeAdapterV2.ClaudeAgentSdkQueryOpenInput> = [];
@@ -3165,7 +3170,18 @@ describe("ClaudeAdapterV2 native session identity", () => {
             ...(nativeThreadHasTurns === undefined ? {} : { nativeThreadHasTurns }),
           }),
         );
-        return openedQueries;
+        const transcript =
+          importedNativeThreadId === undefined
+            ? ""
+            : yield* fileSystem.readFileString(
+                path.join(
+                  attachmentsDir,
+                  "projects",
+                  "-workspace",
+                  `${importedNativeThreadId}.jsonl`,
+                ),
+              );
+        return { openedQueries, transcript };
       }).pipe(
         Effect.provide(
           Layer.mergeAll(
@@ -3182,7 +3198,7 @@ describe("ClaudeAdapterV2 native session identity", () => {
     "resumes the native session on a fresh session instance when prior provider turns exist",
     () =>
       Effect.gen(function* () {
-        const openedQueries = yield* openTurnWithOrdinal(2);
+        const { openedQueries } = yield* openTurnWithOrdinal(2);
         assert.equal(openedQueries.length, 1);
         assert.equal(openedQueries[0]?.options.resume, "native-session-identity");
         assert.equal(openedQueries[0]?.options.sessionId, undefined);
@@ -3192,7 +3208,7 @@ describe("ClaudeAdapterV2 native session identity", () => {
 
   it.effect("creates a fresh native session despite earlier provider-thread turns", () =>
     Effect.gen(function* () {
-      const openedQueries = yield* openTurnWithOrdinal(4, false);
+      const { openedQueries } = yield* openTurnWithOrdinal(4, false);
       assert.equal(openedQueries[0]?.options.sessionId, "native-session-identity");
       assert.equal(openedQueries[0]?.options.resume, undefined);
       assert.equal(openedQueries[0]?.options.title, "Claude attachment test");
@@ -3201,10 +3217,26 @@ describe("ClaudeAdapterV2 native session identity", () => {
 
   it.effect("resumes an imported native session on its first T3 turn", () =>
     Effect.gen(function* () {
-      const openedQueries = yield* openTurnWithOrdinal(1, false, "imported-native-session");
+      const { openedQueries } = yield* openTurnWithOrdinal(1, false, "imported-native-session");
       assert.equal(openedQueries.length, 1);
       assert.equal(openedQueries[0]?.options.resume, "imported-native-session");
       assert.equal(openedQueries[0]?.options.sessionId, undefined);
+    }),
+  );
+
+  // Claude Code re-enters a resumed session's EnterWorktree path over its spawn cwd.
+  it.effect("releases an EnterWorktree binding only once the thread has moved", () =>
+    Effect.gen(function* () {
+      const released = '"worktreeSession":null';
+      const stayed = yield* openTurnWithOrdinal(1, false, "entered-worktree", "/workspace");
+      assert.notInclude(stayed.transcript, released);
+      const moved = yield* openTurnWithOrdinal(1, false, "entered-worktree", "/main-checkout");
+      assert.equal(moved.openedQueries[0]?.options.resume, "entered-worktree");
+      assert.isTrue(
+        moved.transcript
+          .trimEnd()
+          .endsWith(`{"type":"worktree-state",${released},"sessionId":"entered-worktree"}`),
+      );
     }),
   );
 });
