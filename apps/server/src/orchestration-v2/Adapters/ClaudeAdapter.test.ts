@@ -1644,6 +1644,45 @@ describe("ClaudeAdapter query policy, launch args, MCP config & redaction", () =
       }).pipe(Effect.provide(layerAdapterTest)),
   );
 
+  // Claude Code re-enters a resumed session's EnterWorktree path over its spawn cwd.
+  it.effect("releases an EnterWorktree binding only once the thread has moved", () =>
+    Effect.gen(function* () {
+      const fileSystem = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      const released = '"worktreeSession":null';
+      const resumeEnteredFrom = Effect.fnUntraced(function* (originalCwd: string) {
+        const environment = yield* savedClaudeHome("entered-worktree");
+        const transcript = path.join(
+          environment.CLAUDE_CONFIG_DIR,
+          "projects",
+          "-workspace",
+          "entered-worktree.jsonl",
+        );
+        yield* fileSystem.writeFileString(
+          transcript,
+          `{"type":"worktree-state","worktreeSession":{"originalCwd":"${originalCwd}","worktreePath":"${originalCwd}/.claude/worktrees/old"},"sessionId":"entered-worktree"}\n`,
+          { flag: "a" },
+        );
+        const h = yield* makeClaudeHarness({
+          environment,
+          query: { sessionId: "entered-worktree" },
+        });
+        yield* h.startTurn("continue", { providerTurnOrdinal: 2, nativeThreadHasTurns: true });
+        assert.equal(h.claude.latestOptions()?.resume, "entered-worktree");
+        return yield* fileSystem.readFileString(transcript);
+      });
+      assert.notInclude(
+        yield* resumeEnteredFrom(CLAUDE_TEST_RUNTIME_POLICY.cwd ?? process.cwd()),
+        released,
+      );
+      assert.isTrue(
+        (yield* resumeEnteredFrom("/main-checkout"))
+          .trimEnd()
+          .endsWith(`{"type":"worktree-state",${released},"sessionId":"entered-worktree"}`),
+      );
+    }).pipe(Effect.provide(layerAdapterTest)),
+  );
+
   it.effect("syncs session title only when changed and retries a timed-out rename next turn", () =>
     Effect.gen(function* () {
       const h = yield* makeClaudeHarness();

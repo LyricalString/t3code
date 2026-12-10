@@ -7134,6 +7134,17 @@ const decodeClaudeTaskFile = Schema.decodeUnknownOption(
   ),
 );
 
+const decodeClaudeWorktreeStateLine = Schema.decodeUnknownOption(
+  Schema.fromJsonString(
+    Schema.Struct({
+      type: Schema.Literal("worktree-state"),
+      worktreeSession: Schema.NullOr(Schema.Struct({ originalCwd: Schema.String })),
+    }),
+  ),
+);
+
+const encodeClaudeTranscriptLine = Schema.encodeEffect(Schema.fromJsonString(Schema.Unknown));
+
 function claudeTaskListId(environment: NodeJS.ProcessEnv, threadId: ThreadId): string {
   return environment.CLAUDE_CODE_TASK_LIST_ID?.trim() || threadId;
 }
@@ -7170,6 +7181,59 @@ const adoptClaudeSessionTaskList = Effect.fnUntraced(
     );
     if (!(yield* fileSystem.exists(source))) return;
     yield* fileSystem.copy(source, target);
+  },
+  (effect) => Effect.ignore(effect),
+);
+
+// Claude Code re-enters a session's EnterWorktree path on --resume, over the cwd it was spawned in.
+// Once T3 moves the thread elsewhere (t3_worktree_handoff), a null record releases that binding;
+// a thread still in the folder it entered from keeps it.
+const releaseClaudeWorktreeBindingOnMove = Effect.fnUntraced(
+  function* (input: {
+    readonly environment: NodeJS.ProcessEnv;
+    readonly cwd: string | null | undefined;
+    readonly resumedSessionId: string;
+  }) {
+    if (input.cwd === null || input.cwd === undefined) return;
+    const fileSystem = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const configDirOverride = input.environment.CLAUDE_CONFIG_DIR?.trim();
+    const projectsDir = path.join(
+      configDirOverride
+        ? path.resolve(input.cwd, configDirOverride)
+        : yield* resolveClaudeHomePath({ homePath: "" }),
+      "projects",
+    );
+    let transcript: { readonly path: string; readonly mtime: number } | undefined;
+    for (const project of yield* fileSystem.readDirectory(projectsDir)) {
+      const candidate = path.join(projectsDir, project, `${input.resumedSessionId}.jsonl`);
+      const info = yield* fileSystem.stat(candidate).pipe(Effect.option);
+      if (Option.isNone(info) || info.value.type !== "File") continue;
+      const mtime = Option.getOrUndefined(info.value.mtime)?.getTime() ?? 0;
+      if (transcript === undefined || mtime > transcript.mtime) {
+        transcript = { path: candidate, mtime };
+      }
+    }
+    if (transcript === undefined) return;
+    const lastState = yield* fileSystem.stream(transcript.path).pipe(
+      Stream.decodeText,
+      Stream.splitLines,
+      Stream.filter((line) => line.includes('"worktree-state"')),
+      Stream.runLast,
+    );
+    if (Option.isNone(lastState)) return;
+    const state = Option.getOrUndefined(decodeClaudeWorktreeStateLine(lastState.value));
+    const originalCwd = state?.worktreeSession?.originalCwd;
+    if (originalCwd === undefined) return;
+    const real = (folder: string) =>
+      fileSystem.realPath(folder).pipe(Effect.orElseSucceed(() => path.resolve(folder)));
+    if ((yield* real(input.cwd)) === (yield* real(originalCwd))) return;
+    const release = yield* encodeClaudeTranscriptLine({
+      type: "worktree-state",
+      worktreeSession: null,
+      sessionId: input.resumedSessionId,
+    });
+    yield* fileSystem.writeFileString(transcript.path, `${release}\n`, { flag: "a" });
   },
   (effect) => Effect.ignore(effect),
 );
@@ -17242,6 +17306,14 @@ export const makeClaudeAdapter = Effect.fn("makeClaudeAdapter")(function* (
               environment: adapterOptions.environment,
               cwd: turnInput.runtimePolicy.cwd,
               threadId: turnInput.threadId,
+              resumedSessionId: nativeThreadId,
+            }).pipe(
+              Effect.provideService(FileSystem.FileSystem, fileSystem),
+              Effect.provideService(Path.Path, path),
+            );
+            yield* releaseClaudeWorktreeBindingOnMove({
+              environment: adapterOptions.environment,
+              cwd: turnInput.runtimePolicy.cwd,
               resumedSessionId: nativeThreadId,
             }).pipe(
               Effect.provideService(FileSystem.FileSystem, fileSystem),
