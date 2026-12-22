@@ -41,6 +41,7 @@ import * as EnvironmentAuth from "../auth/EnvironmentAuth.ts";
 import * as ServerConfig from "../config.ts";
 import { mcpToolSession, type McpToolSession } from "../mcp/AcpMcpStdioBridge.ts";
 import { isNativeMaintenanceCommand } from "../orchestration-v2/CommandPolicy.ts";
+import { parseThreadPhaseArgument, ThreadPhaseSlug } from "../mcp/ThreadPhase.ts";
 import { expandHomePath } from "../os-jank.ts";
 import * as ProcessRunner from "../processRunner.ts";
 import { readLiveServerRuntimeState } from "../serverRuntimeState.ts";
@@ -205,6 +206,8 @@ const ThreadLaunchResult = Schema.Struct({
   projectId: ProjectId,
   runId: Schema.NullOr(RunId),
 });
+
+const ThreadPhaseResult = Schema.Struct({ phase: Schema.NullOr(ThreadPhaseSlug) });
 
 const toolFailureDetail = (result: typeof ToolResult.Type) => {
   const text = result.content?.find((part) => part.text !== undefined)?.text ?? "";
@@ -1454,6 +1457,42 @@ const threadConfigureCommand = Command.make("configure", {
   ),
 );
 
+const threadPhaseCommand = Command.make("phase", {
+  ...projectLocationFlags,
+  thread: threadArgument,
+  phase: Argument.String("phase").pipe(
+    Argument.withDescription(
+      'New phase slug, or "none" to clear. Lowercase letters, digits, hyphens.',
+    ),
+  ),
+  json: jsonFlag,
+}).pipe(
+  Command.withDescription("Set or clear a thread's phase tag."),
+  Command.withHandler((flags) =>
+    Effect.gen(function* () {
+      const threadId = yield* decodeThreadId(flags.thread);
+      const argument = flags.phase.trim();
+      yield* parseThreadPhaseArgument(argument).pipe(
+        Effect.mapError((failure) => new ThreadUsageError({ detail: failure.message })),
+      );
+      yield* withThreadTools(
+        flags,
+        Effect.fn("cli.thread.phase")(function* (tools) {
+          const result = yield* tools.call(
+            "t3_thread_phase",
+            { threadId, phase: argument },
+            ThreadPhaseResult,
+          );
+          if (flags.json) {
+            return yield* printJson({ threadId, phase: result.phase });
+          }
+          yield* Console.log(result.phase === null ? "Phase cleared." : `Phase: ${result.phase}`);
+        }),
+      );
+    }).pipe(reportThreadErrors),
+  ),
+);
+
 export const threadCommand = Command.make("thread").pipe(
   Command.withDescription("Start, message, and read threads on the running server."),
   Command.withSubcommands([
@@ -1462,5 +1501,6 @@ export const threadCommand = Command.make("thread").pipe(
     threadSendCommand,
     threadShowCommand,
     threadConfigureCommand,
+    threadPhaseCommand,
   ]),
 );

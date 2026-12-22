@@ -73,6 +73,7 @@ import {
   installIdleThreadPages,
   threadEnvironment,
 } from "./state/threads";
+import { startThreadHuePhaseMigration } from "./threadHueMigration";
 import { resolveActiveThreadRouteRef, resolveThreadRouteTarget } from "./threadRoutes";
 
 /** Writes appearance settings onto the document, touching only the groups that changed. */
@@ -338,6 +339,7 @@ export function startAppServices(): AppRouter {
   startMainAppLocationTracking(router);
   startWorkspaceFocus(router);
   startThreadVisitedMigration(appAtomRegistry);
+  startThreadHuePhaseMigration(appAtomRegistry);
   startSshPasswordPromptQueue();
 
   return router;

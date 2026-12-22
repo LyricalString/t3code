@@ -14,10 +14,12 @@ have resumed by itself.
 
 ## Customizations
 
-| #   | Change                                                                                                      | Files                                                                |
-| --- | ----------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                  | `packages/provider-core/src/server/failure.ts`                       |
-| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
+| #   | Change                                                                                                                                                                   | Files                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                               | `packages/provider-core/src/server/failure.ts`                       |
+| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                              | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts` |
+| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu (retired 2026-12-02 by #3's migration; the row bar survives, fed by the phase catalog)     | `apps/web/src/threadColors.ts`                                       |
+| 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built and merged 2026-12-02, see §#3) | §#3                                                                  |
 
 Measured 2026-12-02: a Qwen run died at 22 of 299 Claude Code retries, about 10
 minutes in, while the spot box was being reprovisioned.
@@ -64,7 +66,84 @@ pnpm --filter @t3tools/provider-core typecheck
 env -C apps/server pnpm exec effect-tsgo tsrs --noEmit    # apps/server has no typecheck script
 env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
 env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/CodexAdapterV2.test.ts
+
+# for #2 (apps/web has no typecheck script either)
+env -C apps/web pnpm exec effect-tsgo tsrs --noEmit
+env -C apps/web pnpm exec vp test run --project unit src/uiStateStore.test.ts
+env -C apps/web pnpm exec vp test run --project unit src/components/threadActionMenu.logic.test.ts
+env -C apps/web pnpm exec vp test run --project unit src/hooks/useThreadActionMenu.test.ts
+env -C apps/web pnpm exec vp test run --project browser src/components/Sidebar.browser.test.tsx
+pnpm i18n:check
 ```
+
+The CSS behind #2 is worth re-measuring after a Tailwind bump: build apps/web and grep the emitted
+stylesheet for `before\:w-\[3px\]` and the five `before\:bg-*-500` rules. If they are absent the
+feature is invisible rather than broken, which no test would catch.
+
+## #2 — a color label on sidebar rows
+
+A hue per conversation, set from the row's menu (right-click → Color → Red / Orange / Blue /
+Violet / Green / None). Nothing interprets the hue: red is whatever the user decides it means.
+
+**Local on purpose.** The value rides `uiStateStore` — zustand over localStorage key
+`t3code:ui-state:v1`, which already keeps a `Record<threadId, …>` in `threadLastVisitedAtById`.
+The alternative was a thread field like `tags`, which needs no migration (`payload_json`, and
+`packages/contracts/src/threadTags.ts` proves an optional field decodes leniently against old rows)
+but touches the command union, both domain event unions, the Orchestrator's admission, reducer and
+mapping, `ProjectionStore` apply, both shell builders, the shell DTO and its JSON variant, the
+optimistic wrapper, the relay's alerting switch and mobile — ten upstream files, most of them core,
+so every rebase over upstream would conflict there. A local label costs one device's continuity and
+saves that whole conflict surface. Mobile renders threads unchanged.
+
+**The paint is a bar, not a background.** `apps/web/src/threadColors.ts` returns Tailwind `before:`
+utilities appended to `rowSurfaceClassName` (`SidebarThreadRow.tsx`), so the row keeps its own
+background and hover, selected, active and the draft tint still win exactly as upstream wrote them:
+3 px wide, inset 6 px from top and bottom, at `left: 3px` inside the row's own padding and radius.
+One class string covers both row styles (slim and card) because both consume that variable.
+`threadActionRequiresOperate` answers false for `color*` — a read-only connection can still label.
+
+**i18n.** Six new keys (Color, Red, Orange, Blue, Violet, Green; `None` already existed, and the
+hues were already translated for a settings screen, so each new key copies that locale's existing
+word). Do not run `gt generate` and commit the result: it rewrites all 11 catalogs' inline arrays and
+diffs 3,000 lines for six words. Hand-add the keys in the repo's compact style instead —
+`pnpm i18n:check` compares catalogs by content, not formatting, and passes either way (measured).
+Strings live only under `apps/web`, so mobile and desktop catalogs are untouched.
+
+## #3 — thread phases (built 2026-12-02)
+
+A phase per conversation (defaults: designing / planning / implementing / blocked / urgent,
+user-editable label + color + Lucide icon), painted as the #2 bar (color from the catalog) plus a
+real row icon, settable from the row menu, the `t3` CLI and by agents over MCP.
+
+**Phase is a tag, not a field.** The command `thread.tag.set` → event `thread.tags-updated` →
+projection → shell DTO already exists upstream end-to-end with no product dispatch site — a
+2026-12-02 refuter pass verified clients may send it (in the dispatch union, method-level Operate
+authz, no per-command policy gate) and that the sidebar already receives `tags`. A dedicated field
+would touch ~20 sites across contracts/Orchestrator/ProjectionStore and conflict on every rebase.
+Reserved prefix `phase:`; slug ≤58 chars because `ThreadTag` caps at 64 (`threadTags.ts:7`) and
+the prefix costs 6. A phase _change_ is two commands (clear old, set new) — same non-atomic class
+as upstream pin; success is the SET's stored event.
+
+**The catalog is a server setting** (`threadPhaseCatalog`, pattern `hiddenThreadTags`: read schema
+_and_ patch struct in `contracts/src/settings.ts`, lenient default — no migration, syncs to every
+client; mobile ignores the feature). Writes are Operate-gated: unlike #2's local colors, phase
+menu items return true from `threadActionRequiresOperate`, so read-only connections see them
+disabled — #2's `color*` exemption is deleted, not mirrored. Dispatch rides the existing
+`v2.dispatchCommand` atom, which deliberately stays out of `CLIENT_GUARDED_RPC_SCOPES`.
+
+**The row icon is tier 3** — a real Lucide element in the row's title line, knowingly paying the
+rebase tax in `SidebarThreadRow.tsx` that #2 avoided by painting with classes only. The #2 bar
+stays, its color derived from the catalog.
+
+**Migration** retires #2: each stored hue dispatches one tag and is deleted only after that
+thread's stored event confirms — hues park first in `t3code:thread-hue-pending:v1`, because the
+ui-state store rewrites its whole blob from its own state and the hue field there is retired, so
+an unlanded label kept in the blob would die on any unrelated UI write. Offline or read-only rows
+retain their hue and retry on the next connect; a thread whose server already carries a phase, or
+a hue that maps to none, drops without dispatch (neither ever painted a row). The adopt runs
+synchronously at app startup, before the store's debounced persist can rewrite the blob.
+Plan-refute verdict: holds-with-caveats @ 23d6d9a4; diff-refute 2026-12-02: holds, and the one
+fragile test it flagged was made deterministic; the board (Kanvas `t3-phases`) keeps the log.
 
 ## Syncing with upstream
 

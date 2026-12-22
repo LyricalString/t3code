@@ -23981,5 +23981,18 @@
   "c92bbabf1eecd3d7": "Solicitudes de acceso a T3 Connect",
   "af82430ae1f4707a": "Recibe una notificación cuando una máquina solicite unirse. Si descartas la notificación o rechazas la solicitud, se silenciarán las notificaciones durante 24 horas.",
   "01a419e11bbdf6df": "Añadir máquina",
-  "db97f5806fa2df30": "Nombre declarado"
+  "db97f5806fa2df30": "Nombre declarado",
+  "53270fffa09f15f1": ["Quitar la fase ", ["number"]],
+  "8833f69324906137": "Restablecer las fases del hilo al valor predeterminado",
+  "b32b65fa2a092bf0": "Rojo",
+  "4765c26f3c0df655": "Verde",
+  "94523bfa8e6f2ddd": "Fase",
+  "2df2a81364669977": "Naranja",
+  "f08ca0f6d84097e7": "Violeta",
+  "4c7e981ce872b731": "Opciones de cada menú de fases, con el color y el icono que se muestran en cada fila de hilo.",
+  "f53a96bb128b01a7": "No se pudo establecer la fase del hilo",
+  "cd31ebcb15054d4a": "Etiqueta",
+  "1cc0f3ddca490b5f": "Azul",
+  "f80f2f10cabd062d": "Fases del hilo",
+  "79db73d8ed37e802": "Añadir fase"
 }

@@ -23814,5 +23814,18 @@
   "c92bbabf1eecd3d7": "Förfrågningar om att gå med i T3 Connect",
   "af82430ae1f4707a": "Visa en avisering när en maskin vill ansluta. Om du stänger aviseringen eller avslår förfrågan tystas nya aviseringar i 24 timmar.",
   "01a419e11bbdf6df": "Lägg till maskin",
-  "db97f5806fa2df30": "Rapporterat namn"
+  "db97f5806fa2df30": "Rapporterat namn",
+  "79db73d8ed37e802": "Lägg till fas",
+  "8833f69324906137": "Återställ trådfaser till standard",
+  "2df2a81364669977": "Orange",
+  "1cc0f3ddca490b5f": "Blå",
+  "4765c26f3c0df655": "Grön",
+  "94523bfa8e6f2ddd": "Fas",
+  "53270fffa09f15f1": ["Ta bort fas ", ["number"]],
+  "b32b65fa2a092bf0": "Röd",
+  "f80f2f10cabd062d": "Trådfaser",
+  "4c7e981ce872b731": "Alternativen i varje fasmeny, med färgen och ikonen som visas i varje trårad.",
+  "f08ca0f6d84097e7": "Violett",
+  "cd31ebcb15054d4a": "Etikett",
+  "f53a96bb128b01a7": "Kunde inte ange trådens fas"
 }

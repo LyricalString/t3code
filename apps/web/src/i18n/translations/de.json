@@ -24053,5 +24053,18 @@
   "c92bbabf1eecd3d7": "Beitrittsanfragen für T3 Connect",
   "af82430ae1f4707a": "Benachrichtigen, wenn eine Maschine beitreten möchte. Wenn du die Benachrichtigung schließt oder die Anfrage ablehnst, erhältst du 24 Stunden lang keine neuen Benachrichtigungen.",
   "01a419e11bbdf6df": "Maschine hinzufügen",
-  "db97f5806fa2df30": "Gemeldeter Name"
+  "db97f5806fa2df30": "Gemeldeter Name",
+  "2df2a81364669977": "Orange",
+  "94523bfa8e6f2ddd": "Phase",
+  "b32b65fa2a092bf0": "Rot",
+  "53270fffa09f15f1": ["Phase ", ["number"], " entfernen"],
+  "f80f2f10cabd062d": "Thread-Phasen",
+  "1cc0f3ddca490b5f": "Blau",
+  "4765c26f3c0df655": "Grün",
+  "4c7e981ce872b731": "Einträge in jedem Phasen-Menü, mit der Farbe und dem Symbol in jeder Thread-Zeile.",
+  "f08ca0f6d84097e7": "Violett",
+  "79db73d8ed37e802": "Phase hinzufügen",
+  "f53a96bb128b01a7": "Thread-Phase konnte nicht festgelegt werden",
+  "8833f69324906137": "Thread-Phasen auf Standard zurücksetzen",
+  "cd31ebcb15054d4a": "Beschriftung"
 }

@@ -1,4 +1,5 @@
 import type { ContextMenuItem, KeybindingCommand, ThreadGroup } from "@t3tools/contracts";
+import type { ThreadPhaseEntry } from "@t3tools/contracts/settings";
 import type { SnoozePreset } from "@t3tools/client-runtime/state/thread-settled";
 import { mSource, msg } from "gt-react";
 
@@ -26,6 +27,9 @@ export type ThreadActionMenuId =
   | "mark-unread"
   | "organize"
   | "hand-off"
+  | "phase"
+  | `phase:${string}`
+  | "phase-clear"
   | "share-guest"
   | "move-workspace"
   | "continue-elsewhere"
@@ -116,6 +120,10 @@ export interface ThreadActionMenuState {
   readonly groups?: ReadonlyArray<ThreadGroup>;
   readonly branch: string | null;
   readonly isPinned: boolean;
+  /** Fork customization #3: the thread's phase tag id, or null for none. */
+  readonly threadPhaseId: string | null;
+  /** The menu lists this catalog, not the saved phases that were removed from it. */
+  readonly phaseCatalog: ReadonlyArray<ThreadPhaseEntry>;
   readonly isSettled: boolean;
   readonly autoSettleEnabled: boolean;
   readonly isSnoozed: boolean;
@@ -317,6 +325,29 @@ function copyChildren(
   ];
 }
 
+function phaseMenuItem(
+  state: Pick<ThreadActionMenuState, "phaseCatalog" | "threadPhaseId">,
+  resolve: MessageResolver,
+): ContextMenuItem<ThreadActionMenuId> {
+  return {
+    id: "phase",
+    label: resolve(msg("Phase")),
+    children: [
+      ...state.phaseCatalog.map((entry) => ({
+        id: `phase:${entry.id}` as const,
+        label: entry.label,
+        icon: entry.icon,
+        checked: state.threadPhaseId === entry.id,
+      })),
+      {
+        id: "phase-clear",
+        label: resolve(msg("None")),
+        checked: state.threadPhaseId === null,
+      },
+    ],
+  };
+}
+
 /** Joins groups of items with a separator before each group after the first non-empty one. */
 export function joinMenuGroups<T extends string>(
   groups: ReadonlyArray<ReadonlyArray<ContextMenuItem<T>>>,
@@ -365,7 +396,7 @@ function lockForReadOnly(
 }
 
 /**
- * The sidebar row menu: text only, in four groups (status, edit and organize, transfer and copy,
+ * The sidebar row menu: text only, in five groups (status, phase, edit and organize, transfer and copy,
  * remove). Header-only actions such as New thread on branch and Auto-settle stay in the thread
  * header and command palette, and project settings and filters stay in the project controls.
  */
@@ -464,6 +495,7 @@ export function buildSidebarThreadMenuItems(
   ];
   const groupedItems = joinMenuGroups([
     status,
+    [phaseMenuItem(state, resolve)],
     [
       {
         id: "rename",
@@ -576,6 +608,7 @@ export function buildThreadActionMenuItems(
             : { id: "pin" as const, label: resolve(msg("Pin thread")), icon: "pin" },
         ]
       : []),
+    { ...phaseMenuItem(state, resolve), icon: "tag", separatorBefore: true },
     ...(state.supports.settlement
       ? [
           state.isSettled

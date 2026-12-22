@@ -25702,5 +25702,18 @@
   "c92bbabf1eecd3d7": "Prośby o dołączenie do T3 Connect",
   "af82430ae1f4707a": "Wyświetl powiadomienie, gdy maszyna poprosi o dołączenie. Zamknięcie powiadomienia lub odrzucenie prośby wycisza nowe powiadomienia na 24 godziny.",
   "01a419e11bbdf6df": "Dodaj maszynę",
-  "db97f5806fa2df30": "Zgłoszona nazwa"
+  "db97f5806fa2df30": "Zgłoszona nazwa",
+  "94523bfa8e6f2ddd": "Faza",
+  "4c7e981ce872b731": "Pozycje każdego menu faz, z kolorem i ikoną wyświetlanymi w każdym wierszu wątku.",
+  "f53a96bb128b01a7": "Nie udało się ustawić fazy wątku",
+  "8833f69324906137": "Zresetuj fazy wątku do domyślnych",
+  "2df2a81364669977": "Pomarańczowy",
+  "53270fffa09f15f1": ["Usuń fazę ", ["number"]],
+  "1cc0f3ddca490b5f": "Niebieski",
+  "cd31ebcb15054d4a": "Etykieta",
+  "b32b65fa2a092bf0": "Czerwony",
+  "79db73d8ed37e802": "Dodaj fazę",
+  "f80f2f10cabd062d": "Fazy wątku",
+  "f08ca0f6d84097e7": "Fioletowy",
+  "4765c26f3c0df655": "Zielony"
 }

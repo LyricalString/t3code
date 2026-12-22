@@ -23673,5 +23673,18 @@
   "c92bbabf1eecd3d7": "T3 Connect join requests",
   "af82430ae1f4707a": "Show a notification when a machine asks to join. Dismissing or rejecting a request silences new notifications for 24 hours.",
   "01a419e11bbdf6df": "Add machine",
-  "db97f5806fa2df30": "Reported name"
+  "db97f5806fa2df30": "Reported name",
+  "1cc0f3ddca490b5f": "Blue",
+  "b32b65fa2a092bf0": "Red",
+  "f53a96bb128b01a7": "Failed to set thread phase",
+  "f08ca0f6d84097e7": "Violet",
+  "4c7e981ce872b731": "Choices in every phase menu, with the color and icon shown on each thread row.",
+  "f80f2f10cabd062d": "Thread phases",
+  "2df2a81364669977": "Orange",
+  "94523bfa8e6f2ddd": "Phase",
+  "4765c26f3c0df655": "Green",
+  "79db73d8ed37e802": "Add phase",
+  "53270fffa09f15f1": ["Remove phase ", ["number"]],
+  "8833f69324906137": "Reset thread phases to default",
+  "cd31ebcb15054d4a": "Label"
 }

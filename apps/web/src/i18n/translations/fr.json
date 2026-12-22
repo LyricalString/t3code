@@ -24089,5 +24089,18 @@
   "c92bbabf1eecd3d7": "Demandes d’accès à T3 Connect",
   "af82430ae1f4707a": "Afficher une notification lorsqu’une machine demande à rejoindre T3 Connect. Fermer la notification ou refuser la demande suspend les notifications pendant 24 heures.",
   "01a419e11bbdf6df": "Ajouter une machine",
-  "db97f5806fa2df30": "Nom déclaré"
+  "db97f5806fa2df30": "Nom déclaré",
+  "b32b65fa2a092bf0": "Rouge",
+  "f53a96bb128b01a7": "Impossible de définir la phase du fil",
+  "8833f69324906137": "Réinitialiser les phases du fil à la valeur par défaut",
+  "53270fffa09f15f1": ["Supprimer la phase ", ["number"]],
+  "1cc0f3ddca490b5f": "Bleu",
+  "79db73d8ed37e802": "Ajouter une phase",
+  "4c7e981ce872b731": "Les choix de chaque menu de phases, avec la couleur et l’icône affichées sur chaque ligne de fil.",
+  "4765c26f3c0df655": "Vert",
+  "f08ca0f6d84097e7": "Violet",
+  "2df2a81364669977": "Orange",
+  "cd31ebcb15054d4a": "Libellé",
+  "f80f2f10cabd062d": "Phases du fil",
+  "94523bfa8e6f2ddd": "Phase"
 }
