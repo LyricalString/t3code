@@ -224,4 +224,17 @@ describe("uiStateStore persistence", () => {
       ...state,
     });
   });
+
+  it("leaves the retired thread-color field out of the blob and ignores it when hydrating", () => {
+    const legacy = {
+      threadColorById: { "environment:thread-1": "violet" },
+    } as unknown as PersistedUiState;
+
+    expect(parsePersistedState(legacy)).toEqual(makeUiState());
+    localStorageStub.setItem(PERSISTED_STATE_KEY, JSON.stringify(legacy));
+    persistState(makeUiState());
+    expect(
+      JSON.parse(localStorageStub.getItem(PERSISTED_STATE_KEY) ?? "{}") as PersistedUiState,
+    ).not.toHaveProperty("threadColorById");
+  });
 });

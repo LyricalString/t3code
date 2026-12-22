@@ -133,6 +133,8 @@ import {
   getSidebarProjectSettingsKey,
   type SidebarProjectSnapshot,
 } from "../sidebarProjectGrouping";
+import { readThreadPhaseId, threadPhaseFromMenuId } from "../threadPhases";
+import { readThreadPhaseCatalog, setThreadPhase } from "../state/threadPhase";
 import { resolveProjectExpanded, useUiStateStore } from "../uiStateStore";
 import {
   getThreadKeysToDeselectAfterDelete,
@@ -3441,6 +3443,8 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                   : {}),
                 branch: thread.branch ?? null,
                 isPinned,
+                threadPhaseId: readThreadPhaseId(thread.source.tags),
+                phaseCatalog: readThreadPhaseCatalog(thread.environmentId),
                 isSettled,
                 isSnoozed,
                 canSnoozeNow: canSnooze(thread, { now: new Date().toISOString() }),
@@ -3484,6 +3488,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           !checkThreadOperations([thread], isThreadTriageAction(clicked.value), messages)
         )
           return;
+        const pickedPhase = threadPhaseFromMenuId(clicked.value);
+        if (pickedPhase !== undefined) {
+          const phaseResult = await setThreadPhase(
+            threadRef,
+            readThreadPhaseId(thread.source.tags),
+            pickedPhase,
+          );
+          if (phaseResult._tag === "Failure" && !isAtomCommandInterrupted(phaseResult)) {
+            toastManager.add(
+              stackedThreadToast({
+                type: "error",
+                title: messages(msg("Failed to set thread phase")),
+                description:
+                  thrownErrorMessage(squashAtomCommandFailure(phaseResult), messages) ??
+                  messages(msg("An error occurred.")),
+              }),
+            );
+          }
+          return;
+        }
         if (clicked.value?.startsWith("snooze:")) {
           const preset =
             clicked.value === "snooze:custom"
