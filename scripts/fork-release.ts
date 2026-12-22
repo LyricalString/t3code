@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalConsole:off
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-console -- standalone release script with no Effect runtime: shells out to the builder and prints its progress
 // Fork-only release pipeline (FORK.md #4): build with the upstream desktop builder, then publish
 // the artifacts as a GitHub Release on the fork repository the installed app self-updates from.
 import * as NodeChildProcess from "node:child_process";

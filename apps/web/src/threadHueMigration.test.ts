@@ -1,79 +1,34 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { EnvironmentId, ThreadId } from "@t3tools/contracts";
-import { Atom, AtomRegistry } from "effect/reactivity";
+import * as Cause from "effect/Cause";
+import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-const state = vi.hoisted(() => ({
-  dispatches: [] as Array<{
-    environmentId: string;
-    threadId: string;
-    tag: string;
-    tagged: boolean;
-  }>,
-  outcomes: [] as Array<{ _tag: string; value?: unknown; cause?: unknown }>,
-  settings: undefined as { threadPhaseCatalog?: unknown } | undefined,
+import { PERSISTED_STATE_KEY } from "./uiStateStore";
+import type { setThreadPhase } from "./state/threadPhase";
+import { startThreadHuePhaseMigration } from "./threadHueMigration";
+
+type Outcome = Awaited<ReturnType<typeof setThreadPhase>>;
+
+const state = {
+  dispatches: [] as Array<{ environmentId: string; threadId: string; phaseId: string | null }>,
+  outcomes: [] as Array<Outcome>,
   holdNext: false,
   release: undefined as undefined | (() => void),
-}));
+};
 
-// The real setThreadPhase rides these, exactly as apps/web/src/state/threadPhase.test.ts pins them.
-vi.mock(import("@t3tools/client-runtime/state/runtime"), async (original) => ({
-  ...(await original()),
-  runAtomCommand: (async (
-    _registry: unknown,
-    _atom: unknown,
-    request: {
-      environmentId: string;
-      input: { threadId: string; tag: string; tagged: boolean };
-    },
-  ) => {
-    state.dispatches.push({
-      environmentId: request.environmentId,
-      threadId: request.input.threadId,
-      tag: request.input.tag,
-      tagged: request.input.tagged,
+const setPhase: typeof setThreadPhase = async (threadRef, _fromId, phaseId) => {
+  state.dispatches.push({ ...threadRef, phaseId });
+  const outcome = state.outcomes[state.dispatches.length - 1] ?? success;
+  if (state.holdNext) {
+    state.holdNext = false;
+    await new Promise<void>((resolve) => {
+      state.release = resolve;
     });
-    const outcome = state.outcomes[state.dispatches.length - 1] ?? {
-      _tag: "Success",
-      value: { sequence: 0 },
-    };
-    if (state.holdNext) {
-      state.holdNext = false;
-      await new Promise<void>((resolve) => {
-        state.release = resolve;
-      });
-    }
-    return outcome;
-  }) as never,
-}));
-vi.mock(
-  import("./state/orchestration"),
-  () => ({ orchestrationEnvironment: { v2: { dispatchCommand: "dispatch-atom" } } }) as never,
-);
-vi.mock(
-  import("./state/server"),
-  () =>
-    ({
-      serverEnvironment: { settingsValueAtom: (environmentId: unknown) => environmentId },
-    }) as never,
-);
-vi.mock(
-  import("./rpc/atomRegistry"),
-  () => ({ appAtomRegistry: { get: (_atom: unknown) => state.settings } }) as never,
-);
-vi.mock("./state/threads", async () => {
-  const { Atom } = await import("effect/reactivity");
-  return {
-    environmentThreadShells: {
-      threadShellsAtom: Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]),
-    },
-  };
-});
-
-import { PERSISTED_STATE_KEY } from "./uiStateStore";
-import { environmentThreadShells } from "./state/threads";
-import { startThreadHuePhaseMigration } from "./threadHueMigration";
+  }
+  return outcome;
+};
 
 const PENDING_KEY = "t3code:thread-hue-pending:v1";
 const environmentId = EnvironmentId.make("environment:hue");
@@ -131,9 +86,8 @@ function startMigration() {
       return () => {};
     },
   });
-  const shells = environmentThreadShells.threadShellsAtom;
-  if (!Atom.isWritable(shells)) throw new Error("Expected writable test shell state");
-  const stop = startThreadHuePhaseMigration(registry);
+  const shells = Atom.make<ReadonlyArray<EnvironmentThreadShell>>([]);
+  const stop = startThreadHuePhaseMigration(registry, shells, setPhase);
   return {
     stop,
     setShells(next: ReadonlyArray<EnvironmentThreadShell>) {
@@ -147,8 +101,8 @@ function startMigration() {
   };
 }
 
-const success = { _tag: "Success", value: { sequence: 7 } };
-const failure = { _tag: "Failure", cause: new Error("no operate scope") };
+const success: Outcome = AsyncResult.success({ sequence: 7 });
+const failure: Outcome = AsyncResult.failure(Cause.fail(new Error("no operate scope")));
 
 beforeEach(() => {
   const stub = createLocalStorageStub();
@@ -156,7 +110,6 @@ beforeEach(() => {
   vi.stubGlobal("localStorage", stub);
   state.dispatches.length = 0;
   state.outcomes.length = 0;
-  state.settings = undefined;
   state.holdNext = false;
   state.release = undefined;
 });
@@ -172,7 +125,7 @@ describe("startThreadHuePhaseMigration", () => {
     ["blue", "implementing"],
     ["violet", "planning"],
     ["green", "designing"],
-  ])("hands the legacy hue %s to the server as phase:%s", async (hue, phaseId) => {
+  ])("hands the legacy hue %s to the server as the phase %s", async (hue, phaseId) => {
     const key = keyIn(environmentId, "thread-hue-1");
     localStorage.setItem(PERSISTED_STATE_KEY, JSON.stringify({ threadColorById: { [key]: hue } }));
     using migration = startMigration();
@@ -182,8 +135,7 @@ describe("startThreadHuePhaseMigration", () => {
     expect(state.dispatches[0]).toMatchObject({
       environmentId: "environment:hue",
       threadId: "thread-hue-1",
-      tag: `phase:${phaseId}`,
-      tagged: true,
+      phaseId,
     });
     await vi.waitFor(() => expect(readPending()).toBeNull());
     expect(localStorage.getItem(PERSISTED_STATE_KEY)).not.toContain("threadColorById");
@@ -235,7 +187,7 @@ describe("startThreadHuePhaseMigration", () => {
       expect(state.dispatches).toHaveLength(2);
     });
     await vi.waitFor(() => expect(readPending()).toBeNull());
-    expect(state.dispatches[1]).toMatchObject({ tag: "phase:implementing", tagged: true });
+    expect(state.dispatches[1]).toMatchObject({ phaseId: "implementing" });
   });
 
   it("is an idempotent no-op with an empty or absent map", () => {

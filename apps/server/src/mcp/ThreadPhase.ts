@@ -11,8 +11,6 @@ const threadPhaseSlugPattern = /^[a-z0-9][a-z0-9-]{0,57}$/;
 export const ThreadPhaseSlug = Schema.String.check(Schema.isPattern(threadPhaseSlugPattern));
 export type ThreadPhaseSlug = typeof ThreadPhaseSlug.Type;
 
-const decodePhaseSlug = Schema.decodeEffect(ThreadPhaseSlug);
-
 export const phaseTagName = (slug: ThreadPhaseSlug) =>
   `${THREAD_PHASE_TAG_PREFIX}${slug}` as `${typeof THREAD_PHASE_TAG_PREFIX}${string}`;
 
@@ -26,14 +24,13 @@ export const parseThreadPhaseArgument = (
 ): Effect.Effect<ThreadPhaseSlug | null, OrchestratorMcpFailure> =>
   value === "none"
     ? Effect.succeed(null)
-    : decodePhaseSlug(value).pipe(
-        Effect.mapError(
-          () =>
-            new OrchestratorMcpFailure({
-              code: "invalid_request",
-              message:
-                `Phase "${value}" is not a slug. Use lowercase letters, digits and hyphens, ` +
-                'starting with a letter or digit (max 58). Pass "none" to clear.',
-            }),
-        ),
-      );
+    : threadPhaseSlugPattern.test(value)
+      ? Effect.succeed(value)
+      : Effect.fail(
+          new OrchestratorMcpFailure({
+            code: "invalid_request",
+            message:
+              `Phase "${value}" is not a slug. Use lowercase letters, digits and hyphens, ` +
+              'starting with a letter or digit (max 58). Pass "none" to clear.',
+          }),
+        );
