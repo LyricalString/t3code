@@ -757,7 +757,8 @@ export const make = Effect.gen(function* () {
       prices[model] = {
         inputCostPerMillionTokens: rate.inputCostPerToken * 1_000_000,
         outputCostPerMillionTokens: rate.outputCostPerToken * 1_000_000,
-        cacheReadCostPerMillionTokens: rate.cacheReadCostPerToken * 1_000_000,
+        cacheReadCostPerMillionTokens:
+          (rate.cacheReadCostPerToken ?? rate.inputCostPerToken) * 1_000_000,
         cacheWriteCostPerMillionTokens: rate.cacheCreationCostPerToken * 1_000_000,
       };
     }

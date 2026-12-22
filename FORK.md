@@ -1,7 +1,8 @@
 # T3 Code — Dymsa fork
 
 Fork of <https://github.com/pingdotgg/t3code> (MIT) at `LyricalString/t3code`.
-Cut from upstream `main` at `fa2ebe44425b709a8bbc5546394fb06709ed9b90` (2026-12-02).
+Cut from upstream `main` at `fa2ebe44425b709a8bbc5546394fb06709ed9b90` (2026-12-02), last
+rebased over upstream `f0836ddf12e88d97c55392723bbf6c2bbee4fa25` (2026-12-22).
 Work happens on `custom/dymsa`; `main` tracks upstream and carries no fork commits.
 
 ## Why
@@ -17,7 +18,7 @@ have resumed by itself.
 | #   | Change                                                                                                                                                                                                                                                                                                                              | Files                                                                          |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                                                                                                                                                                                          | `packages/provider-core/src/server/failure.ts`                                 |
-| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                                                                                                                                                                                         | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapterV2.ts`           |
+| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                                                                                                                                                                                         | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapter.ts`             |
 | 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu (retired 2026-12-02 by #3's migration; the row bar survives, fed by the phase catalog)                                                                                                                                                                | `apps/web/src/threadColors.ts`                                                 |
 | 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built and merged 2026-12-02, see §#3)                                                                                                                                                            | §#3                                                                            |
 | 4   | Fork **release** pipeline: `pnpm fork:release --version X.Y.Z` builds a signed arm64 dmg with the upstream builder and publishes it to this repo's GitHub Releases, which the installed app self-updates from; Touch ID / Associated-Domains passkeys are unavailable (no provisioning profile), Microsoft browser login unaffected | `scripts/fork-release.ts`, `scripts/build-desktop-artifact.ts`, `package.json` |
@@ -35,7 +36,7 @@ merits too: a reclaim always emits retry notices, which is what the retry budget
 watches, while a request that answers with nothing at all is a wedge and should
 not hide for 3 hours.
 
-The budget tests in `ClaudeAdapterV2.test.ts` and `CodexAdapterV2.test.ts` said
+The budget tests in `ClaudeAdapter.test.ts` and `CodexAdapter.test.ts` said
 `"9 minutes"` / `"10 minutes"` literally, so they now say
 `PROVIDER_RETRY_BUDGET_MS - 60_000` and `60_000`. Same assertions, and a future
 budget change no longer needs test edits. The silence-watch test's sleep detector
@@ -66,8 +67,8 @@ release (row #4) replaces it in place and the fork keeps updating in place.
 ```sh
 pnpm --filter @t3tools/provider-core typecheck
 env -C apps/server pnpm exec effect-tsgo tsrs --noEmit    # apps/server has no typecheck script
-env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/ClaudeAdapterV2.test.ts
-env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/CodexAdapterV2.test.ts
+env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/ClaudeAdapter.test.ts
+env -C apps/server pnpm exec vp test run src/orchestration-v2/Adapters/CodexAdapter.test.ts
 
 # for #2 (apps/web has no typecheck script either)
 env -C apps/web pnpm exec effect-tsgo tsrs --noEmit
@@ -153,3 +154,8 @@ fragile test it flagged was made deterministic; the board (Kanvas `t3-phases`) k
 git fetch upstream main
 git rebase upstream/main custom/dymsa    # conflicts land only in the files above
 ```
+
+After a rebase, rebuild the web catalogs instead of trusting git's merge: it silently kept about 500
+old translations over upstream's newer ones on 2026-12-22. Check out upstream's
+`apps/web/src/i18n/translations`, run `gt generate` in `apps/web`, copy back the fork's own keys from
+the previous branch, then `vp fmt` the folder.

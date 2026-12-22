@@ -10,10 +10,10 @@ import {
 } from "@t3tools/contracts";
 import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import * as DateTime from "effect/DateTime";
-import { msg } from "gt-react";
+import { mSource, msg } from "gt-react";
 
 import { formatWorkspaceRelativePath } from "../../filePathDisplay";
-import { m, type MessageResolver } from "../../i18n/messages";
+import type { MessageResolver } from "../../i18n/messages";
 
 /** The environment's per-model prices, in USD per million tokens, keyed by native model id. */
 export type TracePrices = Readonly<Record<string, UsageModelPriceOverride>>;
@@ -240,7 +240,7 @@ const STEP_TYPES = new Set<string>(Object.keys(ITEM_TYPE_LABELS));
 /** Steps that are calls out of the model, as opposed to its own reasoning and replies. */
 const TOOL_CATEGORIES = new Set<TraceCategory>(["command", "edit", "search", "tool", "subagent"]);
 
-function traceItemTypeLabel(type: string, resolve: MessageResolver = m): string {
+function traceItemTypeLabel(type: string, resolve: MessageResolver = mSource): string {
   return type in ITEM_TYPE_LABELS
     ? resolve(ITEM_TYPE_LABELS[type as ItemLabelType])
     : resolve(msg({ context: "one step in a trace" })`Step`);
@@ -761,7 +761,7 @@ export function traceProjectionIsLive(projection: Projection): boolean {
 export function deriveThreadTrace(
   projection: Projection,
   nowMs: number,
-  resolve: MessageResolver = m,
+  resolve: MessageResolver = mSource,
   prices: TracePrices | null = null,
   workspaceRoot?: string,
   /** Delegated sub-agents' own traces, by their thread id. */

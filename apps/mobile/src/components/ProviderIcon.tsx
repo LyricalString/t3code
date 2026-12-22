@@ -219,41 +219,42 @@ export function ProviderInstanceIcon(props: {
   const accentColor = normalizeProviderAccentColor(props.accentColor);
   const tab = providerInstanceTabMetrics(size);
   const corner = props.badgePlacement === "corner";
-  const badge = props.showBadge && !modelBrandForSlug(props.model, props.provider) ? (
-    <View
-      className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}
-      style={{
-        height: tab.height + tab.ring * 2,
-        ...(corner
-          ? { width: tab.cornerWidth + tab.ring * 2 }
-          : { paddingHorizontal: tab.paddingHorizontal }),
-        borderRadius: tab.borderRadius + tab.ring,
-        borderWidth: tab.ring,
-        ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
-        backgroundColor: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
-        alignItems: "center",
-        justifyContent: "center",
-        ...(corner ? {} : { marginLeft: -tab.overlap, marginBottom: -tab.drop }),
-      }}
-    >
-      <Text
-        numberOfLines={1}
+  const badge =
+    props.showBadge && !modelBrandForSlug(props.model, props.provider) ? (
+      <View
+        className={props.surfaceColor ? undefined : (props.surfaceClassName ?? "border-screen")}
         style={{
-          fontSize: tab.fontSize,
-          fontWeight: "700",
-          lineHeight: tab.height,
-          letterSpacing: 0.3,
-          color: accentColor
-            ? providerAccentForegroundColor(accentColor)
-            : isDarkMode
-              ? "#ffffff"
-              : "#171717",
+          height: tab.height + tab.ring * 2,
+          ...(corner
+            ? { width: tab.cornerWidth + tab.ring * 2 }
+            : { paddingHorizontal: tab.paddingHorizontal }),
+          borderRadius: tab.borderRadius + tab.ring,
+          borderWidth: tab.ring,
+          ...(props.surfaceColor ? { borderColor: props.surfaceColor } : {}),
+          backgroundColor: accentColor ?? (isDarkMode ? "#454545" : "#e4e4e7"),
+          alignItems: "center",
+          justifyContent: "center",
+          ...(corner ? {} : { marginLeft: -tab.overlap, marginBottom: -tab.drop }),
         }}
       >
-        {props.badgeText ?? providerInstanceInitials(props.displayName)}
-      </Text>
-    </View>
-  ) : null;
+        <Text
+          numberOfLines={1}
+          style={{
+            fontSize: tab.fontSize,
+            fontWeight: "700",
+            lineHeight: tab.height,
+            letterSpacing: 0.3,
+            color: accentColor
+              ? providerAccentForegroundColor(accentColor)
+              : isDarkMode
+                ? "#ffffff"
+                : "#171717",
+          }}
+        >
+          {props.badgeText ?? providerInstanceInitials(props.displayName)}
+        </Text>
+      </View>
+    ) : null;
   return (
     <View style={{ flexDirection: "row", alignItems: "flex-end" }}>
       <ProviderIcon
