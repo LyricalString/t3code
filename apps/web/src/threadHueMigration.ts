@@ -1,6 +1,6 @@
 import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
-import type { AtomRegistry } from "effect/reactivity";
+import type { Atom, AtomRegistry } from "effect/reactivity";
 
 import { readThreadPhaseId } from "./threadPhases";
 import { PERSISTED_STATE_KEY } from "./uiStateStore";
@@ -111,7 +111,13 @@ function adoptPersistedThreadHues(): void {
   } catch {}
 }
 
-export function startThreadHuePhaseMigration(registry: AtomRegistry.AtomRegistry): () => void {
+export function startThreadHuePhaseMigration(
+  registry: AtomRegistry.AtomRegistry,
+  threadShellsAtom: Atom.Atom<
+    ReadonlyArray<EnvironmentThreadShell>
+  > = environmentThreadShells.threadShellsAtom,
+  setPhase: typeof setThreadPhase = setThreadPhase,
+): () => void {
   adoptPersistedThreadHues();
   const inFlight = new Set<string>();
   const migrate = (threads: ReadonlyArray<EnvironmentThreadShell>) => {
@@ -132,7 +138,7 @@ export function startThreadHuePhaseMigration(registry: AtomRegistry.AtomRegistry
         continue;
       }
       inFlight.add(threadKey);
-      void setThreadPhase(scopeThreadRef(thread.environmentId, thread.id), null, phaseId)
+      void setPhase(scopeThreadRef(thread.environmentId, thread.id), null, phaseId)
         .then((result) => {
           if (result._tag === "Success") {
             dropPendingHue(threadKey);
@@ -144,7 +150,7 @@ export function startThreadHuePhaseMigration(registry: AtomRegistry.AtomRegistry
         });
     }
   };
-  return registry.subscribe(environmentThreadShells.threadShellsAtom, migrate, {
+  return registry.subscribe(threadShellsAtom, migrate, {
     immediate: true,
   });
 }

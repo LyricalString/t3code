@@ -20,6 +20,12 @@ export function readThreadPhaseCatalog(
   );
 }
 
+export type DispatchTagSet = (
+  threadRef: ScopedThreadRef,
+  tag: string,
+  tagged: boolean,
+) => Promise<AtomCommandResult<{ readonly sequence: number }, unknown>>;
+
 /**
  * Sets the thread's phase tag to `toId`, or clears its phase for null. A swap clears the old tag
  * first and fails there; its reported outcome is always the SET dispatch's own result.
@@ -28,20 +34,21 @@ export async function setThreadPhase(
   threadRef: ScopedThreadRef,
   fromId: string | null,
   toId: string | null,
+  dispatch: DispatchTagSet = dispatchTagSet,
 ): Promise<AtomCommandResult<{ readonly sequence: number }, unknown>> {
   if (fromId === toId) {
     return AsyncResult.success({ sequence: 0 });
   }
   if (toId === null) {
-    return dispatchTagSet(threadRef, `${PHASE_TAG_PREFIX}${fromId}`, false);
+    return dispatch(threadRef, `${PHASE_TAG_PREFIX}${fromId}`, false);
   }
   if (fromId !== null) {
-    const cleared = await dispatchTagSet(threadRef, `${PHASE_TAG_PREFIX}${fromId}`, false);
+    const cleared = await dispatch(threadRef, `${PHASE_TAG_PREFIX}${fromId}`, false);
     if (cleared._tag === "Failure") {
       return cleared;
     }
   }
-  return dispatchTagSet(threadRef, `${PHASE_TAG_PREFIX}${toId}`, true);
+  return dispatch(threadRef, `${PHASE_TAG_PREFIX}${toId}`, true);
 }
 
 async function dispatchTagSet(
