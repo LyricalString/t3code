@@ -22,7 +22,14 @@ import * as Arr from "effect/Array";
 import * as Schema from "effect/Schema";
 import { msg, part, plural, useGT, useMessages } from "gt-react";
 import { ChevronDownIcon, ChevronRightIcon, TrendingUpIcon } from "lucide-react";
-import { useId, useRef, useState, type ComponentProps, type ReactNode, type RefObject } from "react";
+import {
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+} from "react";
 
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { useClientSettings, usePrimarySettings } from "../../hooks/useSettings";

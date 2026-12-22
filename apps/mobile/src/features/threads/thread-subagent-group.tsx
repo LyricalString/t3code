@@ -138,11 +138,7 @@ export function ThreadSubagentGroup(props: {
             }}
           >
             <WorkLogIconSlot>
-              <AgentMark
-                item={agent}
-                environmentId={props.environmentId}
-                model={agent.model}
-              />
+              <AgentMark item={agent} environmentId={props.environmentId} model={agent.model} />
             </WorkLogIconSlot>
             <Text
               numberOfLines={1}

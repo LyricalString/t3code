@@ -1274,26 +1274,20 @@ it.effect("replays an attachment send after the client loses the reply", () => {
             ),
           }),
         ),
-        ),
       ),
     ),
   );
 });
 
 const layerPhaseThreads = (tags: Array<string>, dispatched: Array<Record<string, unknown>>) =>
-  Layer.mock(ThreadManagement.ThreadManagementService)({
-    getThreadShell: (id) => Effect.succeed({ ...McpToolAccessTestkit.liveThreadShell(id), tags }),
-    getProjectThreadRecords: ({ threadId: id }: { threadId: ThreadId }) =>
-      Effect.succeed(
-        McpToolAccessTestkit.idleThreadProjection({
-          ...McpToolAccessTestkit.liveThreadShell(id),
-          tags,
-        }),
-      ),
-    dispatch: (command) =>
-      Effect.sync(() => dispatched.push(command as Record<string, unknown>)).pipe(
-        Effect.as({ sequence: 1 } as never),
-      ),
+  layerThreadServer({
+    seedThreads: [{ ...McpToolAccessTestkit.liveThreadShell(threadId), tags }],
+    wrapThreads: () => ({
+      dispatch: (command) =>
+        Effect.sync(() => dispatched.push({ ...command })).pipe(
+          Effect.as({ sequence: 1 } as never),
+        ),
+    }),
   });
 
 const callPhaseTool = (server: McpServer.McpServer["Service"], args: Record<string, unknown>) =>
@@ -1317,13 +1311,7 @@ it.effect("t3_thread_phase clears every stale phase tag before setting the new o
       ["thread.tag.set", "phase:in-review", true],
     ]);
   }).pipe(
-    Effect.provide(
-      layerThreadToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(NodeCrypto.layer),
-        Layer.provide(layerPhaseThreads(["phase:planning", "phase:blocked", "keep"], dispatched)),
-      ),
-    ),
+    Effect.provide(layerPhaseThreads(["phase:planning", "phase:blocked", "keep"], dispatched)),
   );
 });
 
@@ -1338,15 +1326,7 @@ it.effect("t3_thread_phase none removes phase tags and leaves others alone", () 
       ["phase:planning", false],
       ["Phase:Ghost", false],
     ]);
-  }).pipe(
-    Effect.provide(
-      layerThreadToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(NodeCrypto.layer),
-        Layer.provide(layerPhaseThreads(["phase:planning", "Phase:Ghost", "keep"], dispatched)),
-      ),
-    ),
-  );
+  }).pipe(Effect.provide(layerPhaseThreads(["phase:planning", "Phase:Ghost", "keep"], dispatched)));
 });
 
 it.effect("t3_thread_phase setting the current phase stores no command", () => {
@@ -1357,15 +1337,7 @@ it.effect("t3_thread_phase setting the current phase stores no command", () => {
     expect(result.isError).not.toBe(true);
     expect(result.structuredContent).toEqual({ phase: "done" });
     expect(dispatched).toEqual([]);
-  }).pipe(
-    Effect.provide(
-      layerThreadToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(NodeCrypto.layer),
-        Layer.provide(layerPhaseThreads(["phase:done"], dispatched)),
-      ),
-    ),
-  );
+  }).pipe(Effect.provide(layerPhaseThreads(["phase:done"], dispatched)));
 });
 
 it.effect("t3_thread_phase refuses a phase that is not a slug or none", () => {
@@ -1377,13 +1349,5 @@ it.effect("t3_thread_phase refuses a phase that is not a slug or none", () => {
       expect([phase, outcome._tag]).toEqual([phase, "Failure"]);
     }
     expect(dispatched).toEqual([]);
-  }).pipe(
-    Effect.provide(
-      layerThreadToolkit.pipe(
-        Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
-        Layer.provide(NodeCrypto.layer),
-        Layer.provide(layerPhaseThreads(["phase:done"], dispatched)),
-      ),
-    ),
-  );
+  }).pipe(Effect.provide(layerPhaseThreads(["phase:done"], dispatched)));
 });

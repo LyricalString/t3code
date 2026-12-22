@@ -1291,16 +1291,12 @@ it.effect("phase swaps a thread's phase through t3_thread_phase", () =>
       }),
     });
     const calls: Array<{ tool: string; args: Record<string, unknown> }> = [];
-    using _session = vi.spyOn(McpBridge, "mcpToolSession").mockReturnValue(
-      Effect.succeed({
-        call: (tool, args) => {
-          calls.push({ tool, args: { ...args } });
-          return Effect.succeed({
-            structuredContent: { phase: args.phase === "none" ? null : args.phase },
-          });
-        },
-      }),
-    );
+    const phaseSession = provideToolSession((tool, args) => {
+      calls.push({ tool, args: { ...args } });
+      return Effect.succeed({
+        structuredContent: { phase: args.phase === "none" ? null : args.phase },
+      });
+    });
 
     yield* Command.runWith(threadCommand, { version: "0.0.0" })([
       "phase",
@@ -1308,7 +1304,7 @@ it.effect("phase swaps a thread's phase through t3_thread_phase", () =>
       "in-review",
       "--base-dir",
       baseDir,
-    ]);
+    ]).pipe(phaseSession);
     assert.strictEqual((yield* TestConsole.logLines).at(-1), "Phase: in-review");
     assert.deepStrictEqual(calls.at(-1), {
       tool: "t3_thread_phase",
@@ -1322,7 +1318,7 @@ it.effect("phase swaps a thread's phase through t3_thread_phase", () =>
       "--json",
       "--base-dir",
       baseDir,
-    ]);
+    ]).pipe(phaseSession);
     assert.strictEqual(
       (yield* TestConsole.logLines).at(-1),
       JSON.stringify({ threadId: "thread-1", phase: null }),
@@ -1334,7 +1330,7 @@ it.effect("phase swaps a thread's phase through t3_thread_phase", () =>
       "Bad Slug",
       "--base-dir",
       baseDir,
-    ]).pipe(Effect.flip);
+    ]).pipe(phaseSession, Effect.flip);
     assert.strictEqual(usage._tag, "ThreadUsageError");
     // The bad slug is refused locally, so the session saw two calls only.
     assert.strictEqual(calls.length, 2);

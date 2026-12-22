@@ -55,7 +55,10 @@ import * as McpProviderSessions from "@t3tools/provider-core/server/McpProviderS
 import * as ProviderAdapter from "@t3tools/provider-core/server/ProviderAdapter";
 import type * as ProviderContinuationRequests from "@t3tools/provider-core/server/ProviderContinuationRequests";
 import * as ProviderEventLoggers from "@t3tools/provider-core/server/ProviderEventLoggers";
-import { makeProviderFailure, PROVIDER_RETRY_BUDGET_MS } from "@t3tools/provider-core/server/failure";
+import {
+  makeProviderFailure,
+  PROVIDER_RETRY_BUDGET_MS,
+} from "@t3tools/provider-core/server/failure";
 import type * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import {
   T3_CODE_BROWSER_TOOL_INSTRUCTIONS,
@@ -7008,7 +7011,12 @@ describe("ClaudeAdapter streaming, thinking, tool outputs, errors, usage & compa
           }
         }
         if (steered) {
-          assert.deepEqual(h.lastProviderTurn().turnTokenUsage, {
+          const { requests, ...turnTokenUsage } = h.lastProviderTurn().turnTokenUsage ?? {};
+          if (!queryExits) {
+            assert.isNotEmpty(requests);
+            assert.isTrue(requests?.every((r) => r.model === "claude-sonnet-4-6"));
+          }
+          assert.deepEqual(turnTokenUsage, {
             usageScope: "main_agent",
             usageStatus: queryExits ? "partial" : "complete",
             hasSubagents: false,
