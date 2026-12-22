@@ -21,6 +21,7 @@ import {
   resolveShortcutCommand,
   shouldShowThreadJumpHintsForModifiers,
   shortcutLabelForCommand,
+  terminalDeleteShortcutData,
   terminalNavigationShortcutData,
   type ShortcutEventLike,
 } from "./keybindings";
@@ -52,6 +53,33 @@ describe("terminal word navigation", () => {
       terminalNavigationShortcutData(event({ key: "ArrowRight", altKey: true }), platform),
       "\u001bf",
     );
+  });
+});
+
+describe("terminal delete shortcuts", () => {
+  it.each([
+    { key: "Backspace", expected: "\u0015" },
+    { key: "Delete", expected: "\u000b" },
+  ])("sends the shell's kill sequence for Cmd+$key on macOS", ({ key, expected }) => {
+    assert.equal(terminalDeleteShortcutData(event({ key, metaKey: true }), "MacIntel"), expected);
+  });
+
+  it.each(["Win32", "Linux x86_64"])("leaves delete to the encoder on %s", (platform) => {
+    for (const key of ["Backspace", "Delete"]) {
+      assert.equal(terminalDeleteShortcutData(event({ key, metaKey: true }), platform), null);
+    }
+  });
+
+  it("ignores Cmd with another modifier", () => {
+    for (const overrides of [{ altKey: true }, { ctrlKey: true }, { shiftKey: true }]) {
+      assert.equal(
+        terminalDeleteShortcutData(
+          event({ key: "Delete", metaKey: true, ...overrides }),
+          "MacIntel",
+        ),
+        null,
+      );
+    }
   });
 });
 
