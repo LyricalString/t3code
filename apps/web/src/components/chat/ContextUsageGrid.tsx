@@ -1,9 +1,8 @@
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type {
-  EnvironmentId,
   ProviderContextUsageCategory,
   ProviderContextUsageResult,
-  ThreadId,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/provider";
 import { ChevronRightIcon } from "lucide-react";
 import { msg, useGT, useLocale, useMessages } from "gt-react";
 import { useEffect, useRef, useState } from "react";

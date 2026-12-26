@@ -1,5 +1,8 @@
 import type { SDKControlGetContextUsageResponse } from "@anthropic-ai/claude-agent-sdk";
-import type { ProviderContextUsageCategory, ProviderContextUsageItem } from "@t3tools/contracts";
+import type {
+  ProviderContextUsageCategory,
+  ProviderContextUsageItem,
+} from "@t3tools/contracts/provider";
 
 const MAX_ITEMS = 50;
 

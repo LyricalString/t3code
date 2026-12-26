@@ -1,4 +1,4 @@
-import type { ProviderContextUsageCategory } from "@t3tools/contracts";
+import type { ProviderContextUsageCategory } from "@t3tools/contracts/provider";
 
 export const CONTEXT_GRID_COLUMNS = 24;
 const CONTEXT_GRID_CELLS = CONTEXT_GRID_COLUMNS * 6;

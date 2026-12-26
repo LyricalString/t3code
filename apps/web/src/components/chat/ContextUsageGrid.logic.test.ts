@@ -1,4 +1,4 @@
-import type { ProviderContextUsageCategory } from "@t3tools/contracts";
+import type { ProviderContextUsageCategory } from "@t3tools/contracts/provider";
 import { describe, expect, it } from "vite-plus/test";
 
 import { allocateContextCells, sortContextCategories } from "./ContextUsageGrid.logic";

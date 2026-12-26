@@ -4328,7 +4328,6 @@ export default function ChatView(props: ChatViewProps) {
                   <ThreadTracePanel
                     threadRef={routeThreadDetailRef}
                     environmentId={displayedThreadRef?.environmentId ?? activeThread.environmentId}
-                    projection={serverProjection}
                     bottomInset={composerReservedHeight}
                     workspaceRoot={activeWorkspaceRoot}
                   />
@@ -4395,7 +4394,10 @@ export default function ChatView(props: ChatViewProps) {
                     footer={timelineFooter}
                     footerStatus={
                       shownThreadSyncPhase === null ? null : (
-                        <ThreadSyncStatus phase={shownThreadSyncPhase} loadError={threadLoadError} />
+                        <ThreadSyncStatus
+                          phase={shownThreadSyncPhase}
+                          loadError={threadLoadError}
+                        />
                       )
                     }
                     listRef={legendListRef}
@@ -4851,7 +4853,7 @@ export default function ChatView(props: ChatViewProps) {
                   environmentId={detailsEnvironmentId}
                   threadId={detailsThreadId}
                   projectId={detailsProjectId}
-                  projection={serverProjection}
+                  threadDetailRef={routeThreadDetailRef}
                   workspaceRoot={activeWorkspaceRoot}
                   onOpenTrace={() => setThreadViewStable("trace")}
                   worktreePath={detailsWorktreePath}

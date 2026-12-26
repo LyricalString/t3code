@@ -1,6 +1,7 @@
-import { CommandId, type EnvironmentId, type ScopedThreadRef } from "@t3tools/contracts";
+import { CommandId, type EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { DEFAULT_THREAD_PHASE_CATALOG, type ThreadPhaseEntry } from "@t3tools/contracts/settings";
-import { AsyncResult } from "effect/reactivity";
+import * as AsyncResult from "effect/reactivity/AsyncResult";
 import type { AtomCommandResult } from "@t3tools/client-runtime/state/runtime";
 import { runAtomCommand } from "@t3tools/client-runtime/state/runtime";
 

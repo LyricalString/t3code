@@ -1,13 +1,9 @@
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 import { useNavigate } from "@tanstack/react-router";
-import type {
-  EnvironmentId,
-  OrchestrationV2RunStatus,
-  ScopedThreadRef,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
+import type { OrchestrationV2RunStatus } from "@t3tools/contracts/orchestrationV2";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { formatDuration } from "@t3tools/shared/orchestrationTimingCopy";
 import { formatPercent, formatTokens, formatUsdPrecise } from "@t3tools/shared/usageFormat";
 import { T, msg, useGT, useLocale, useMessages, type Msg } from "gt-react";
@@ -225,13 +221,11 @@ function StackedBar({
 export function ThreadTracePanel({
   threadRef,
   environmentId,
-  projection,
   bottomInset,
   workspaceRoot,
 }: {
   readonly threadRef: ScopedThreadRef | null;
   readonly environmentId: EnvironmentId;
-  readonly projection: ThreadStructure | null;
   readonly bottomInset: number;
   readonly workspaceRoot: string | undefined;
 }) {
@@ -240,7 +234,7 @@ export function ThreadTracePanel({
   const locale = useLocale();
   const { trace } = useThreadTrace({
     environmentId,
-    projection,
+    threadRef,
     workspaceRoot,
     tick: true,
   });

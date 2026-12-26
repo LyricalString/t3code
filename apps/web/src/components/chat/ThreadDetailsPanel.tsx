@@ -1,11 +1,11 @@
 import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
 import type { EditorId } from "@t3tools/contracts/editor";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import type { ResolvedKeybindingsConfig } from "@t3tools/contracts/keybindings";
 import type { ProjectScript } from "@t3tools/contracts/project";
 
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isScratchProject } from "@t3tools/client-runtime/state/projects";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 
 import type { ComposerThreadTarget, DraftId } from "../../composerDraftStore";
 import { useT3ProjectFileState } from "../../hooks/useT3ProjectFileScripts";
@@ -68,7 +68,7 @@ interface ThreadDetailsPanelProps extends Pick<
   threadId: ThreadId;
   projectId: ProjectId;
   /** What the Cost section reads; absent in tests and for drafts. */
-  projection?: ThreadStructure | null;
+  threadDetailRef?: ScopedThreadRef | null;
   workspaceRoot?: string | undefined;
   /** Switches the workspace to Trace, whose cost measure reads the same spend. */
   onOpenTrace?: (() => void) | undefined;
@@ -124,7 +124,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
   // Cost and the lineage rows read one priced trace; with neither block shown there is nothing to price.
   const { trace, childTraces } = useThreadTrace({
     environmentId: props.environmentId,
-    projection: visible.cost || visible.lineage ? (props.projection ?? null) : null,
+    threadRef: visible.cost || visible.lineage ? (props.threadDetailRef ?? null) : null,
     workspaceRoot: props.workspaceRoot,
   });
   const costBreakdown = deriveThreadCostBreakdown({
@@ -389,7 +389,7 @@ export function ThreadDetailsPanel(props: ThreadDetailsPanelProps) {
               />
             ) : null,
           cost:
-            visible.cost && props.projection ? (
+            visible.cost && trace ? (
               <ThreadDetailsCost
                 breakdown={costBreakdown}
                 onOpenTrace={props.isServerThread ? props.onOpenTrace : undefined}

@@ -1,12 +1,12 @@
 import { useAtomValue } from "@effect/atom-react";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { ScopedThreadRef } from "@t3tools/contracts/environment";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { secondTick, toServerClock } from "@t3tools/client-runtime/clock";
-import type { ThreadStructure } from "@t3tools/client-runtime/state/shell";
 import { useMessages } from "gt-react";
 import { useSyncExternalStore } from "react";
 
-import { useThreadStructures } from "../../state/entities";
+import { useQuietThreadProjection, useThreadStructures } from "../../state/entities";
 import { modelPricesQuery } from "../../state/modelPrices";
 import { useEnvironmentQuery } from "../../state/query";
 import { serverEnvironment } from "../../state/server";
@@ -26,12 +26,13 @@ const serverSnapshot = () => 0;
  */
 export function useThreadTrace({
   environmentId,
-  projection,
+  threadRef,
   workspaceRoot,
   tick = false,
 }: {
   readonly environmentId: EnvironmentId;
-  readonly projection: ThreadStructure | null;
+  /** Null prices nothing and subscribes to nothing. */
+  readonly threadRef: ScopedThreadRef | null;
   readonly workspaceRoot: string | undefined;
   readonly tick?: boolean;
 }): {
@@ -39,6 +40,8 @@ export function useThreadTrace({
   readonly childTraces: ReadonlyMap<string, ThreadTrace>;
 } {
   const resolve = useMessages();
+  // Read here so the chat screen can stay on the outline, which tool calls do not replace.
+  const projection = useQuietThreadProjection(threadRef)?.projection ?? null;
   // Only delegated children have runs of their own; follow-ups reuse one child thread.
   const childRefs = [
     ...new Map(
