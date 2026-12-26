@@ -4667,7 +4667,7 @@ describe("ClaudeAdapter skills, steering & model/selection updates", () => {
           "turn_item.updated",
           (e) => e.turnItem.type === "error" && e.turnItem.status === "running",
         );
-        yield* TestClock.adjust("10 minutes");
+        yield* TestClock.adjust(PROVIDER_RETRY_BUDGET_MS);
         yield* Deferred.await(interruptSent);
         if (mode === "live") {
           yield* h.claude.emit(F.result({ result: "" }));

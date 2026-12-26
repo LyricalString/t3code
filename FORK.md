@@ -2,7 +2,7 @@
 
 Fork of <https://github.com/pingdotgg/t3code> (MIT) at `LyricalString/t3code`.
 Cut from upstream `main` at `fa2ebe44425b709a8bbc5546394fb06709ed9b90` (2026-12-02), last
-rebased over upstream `f0836ddf12e88d97c55392723bbf6c2bbee4fa25` (2026-12-22).
+rebased over upstream `41d71e9a9237f83795810c5610ff0e04af84fbb6` (2026-12-26).
 Work happens on `custom/dymsa`; `main` tracks upstream and carries no fork commits.
 
 ## Why
