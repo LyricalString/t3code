@@ -1713,6 +1713,13 @@ export function createServerEnvironmentAtoms<R, E>(
       staleTimeMs: 60_000,
       refreshIntervalMs: 5 * 60_000,
     }),
+    atalayaCapacity: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "environment-data:server:atalaya-capacity",
+      tag: WS_METHODS.atalayaGetCapacity,
+      staleTimeMs: 10_000,
+      refreshIntervalMs: 10_000,
+      idleTtlMs: 0,
+    }),
     processDiagnostics: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:server:process-diagnostics",
       tag: WS_METHODS.serverGetProcessDiagnostics,
@@ -2169,6 +2176,11 @@ export function createServerEnvironmentAtoms<R, E>(
         mode: "singleFlight",
         key: ({ environmentId, input }) => `${environmentId}:${input.instanceId}`,
       },
+    }),
+    atalayaOrder: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:atalaya-order",
+      tag: WS_METHODS.atalayaOrder,
+      concurrency: { mode: "singleFlight", key: ({ environmentId }) => environmentId },
     }),
     signalProcess: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:signal-process",

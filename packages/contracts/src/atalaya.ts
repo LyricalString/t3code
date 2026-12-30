@@ -1,0 +1,80 @@
+import * as Schema from "effect/Schema";
+import { NonNegativeInt, PositiveInt } from "./baseSchemas.ts";
+
+/** Atalaya splits boxes with CI in steps of 8 vCPU, up to 3 boxes of 32. */
+export const ATALAYA_SPLIT_STEP = 8;
+const ATALAYA_SPLIT_MAX = 96;
+/** The longest a rented machine may still run, counted from now. */
+export const ATALAYA_MAX_REMAINING_MS = 12 * 60 * 60_000;
+
+export const AtalayaSplit = Schema.Union([
+  Schema.Literal("auto"),
+  NonNegativeInt.check(Schema.isLessThanOrEqualTo(ATALAYA_SPLIT_MAX)).check(
+    Schema.isMultipleOf(ATALAYA_SPLIT_STEP),
+  ),
+]);
+export type AtalayaSplit = typeof AtalayaSplit.Type;
+
+export const AtalayaCapacity = Schema.Struct({
+  state: Schema.Literals(["off", "searching", "preparing", "ready", "unsupervised"]),
+  /** Where local checks run. */
+  workOn: Schema.Literals(["mac", "cloud"]),
+  totalVcpus: NonNegativeInt,
+  /** The part of `totalVcpus` lent to CI now. */
+  ciVcpus: NonNegativeInt,
+  split: AtalayaSplit,
+  /** CI jobs waiting; null when Atalaya cannot tell. */
+  ciQueue: Schema.NullOr(NonNegativeInt),
+  /** Epoch ms when the machines are deleted. */
+  endsAt: Schema.NullOr(NonNegativeInt),
+  /** VAT included; null when a machine's price is unknown. */
+  eurPerHour: Schema.NullOr(Schema.Number),
+  /** The busiest machine per resource; empty without a recent reading. */
+  resources: Schema.Array(
+    Schema.Struct({
+      kind: Schema.Literals(["cpu", "memory", "disk"]),
+      percent: Schema.Number,
+      high: Schema.Boolean,
+    }),
+  ),
+  jobs: Schema.Array(
+    Schema.Struct({
+      worktree: Schema.NullOr(Schema.String),
+      startedAt: Schema.NullOr(NonNegativeInt),
+    }),
+  ),
+  /** The latest order for these machines, whoever sent it. */
+  order: Schema.NullOr(
+    Schema.Struct({
+      id: Schema.String,
+      state: Schema.Literals(["pending", "done", "failed"]),
+      detail: Schema.NullOr(Schema.String),
+    }),
+  ),
+});
+export type AtalayaCapacity = typeof AtalayaCapacity.Type;
+
+export const AtalayaOrderInput = Schema.Union([
+  /** An absolute end, so a repeated order never adds the time twice. */
+  Schema.TaggedStruct("Extend", { endsAt: PositiveInt }),
+  Schema.TaggedStruct("Split", { ciVcpus: AtalayaSplit }),
+]);
+export type AtalayaOrderInput = typeof AtalayaOrderInput.Type;
+
+export const AtalayaOrderResult = Schema.Struct({ orderId: Schema.String });
+export type AtalayaOrderResult = typeof AtalayaOrderResult.Type;
+
+export class AtalayaOrderError extends Schema.TaggedError<AtalayaOrderError>()(
+  "AtalayaOrderError",
+  {
+    /** Atalaya's own reason for refusing; null when it could not be reached. */
+    reason: Schema.NullOr(Schema.String),
+    cause: Schema.optional(Schema.Defect()),
+  },
+) {
+  override get message(): string {
+    return this.reason === null
+      ? "Could not reach Atalaya."
+      : `Atalaya refused the order: ${this.reason}.`;
+  }
+}

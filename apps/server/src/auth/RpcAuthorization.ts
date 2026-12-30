@@ -149,6 +149,7 @@ export const RPC_REQUIRED_SCOPES = {
   // Published rates, not transcript data, so anyone who can see a thread can cost it.
   [WS_METHODS.serverGetModelPrices]: AuthOrchestrationReadScope,
   [WS_METHODS.serverSignalProcess]: AuthEnvironmentMaintainScope,
+  [WS_METHODS.atalayaGetCapacity]: AuthOrchestrationReadScope,
   [WS_METHODS.serverReportClientActivity]: AuthOrchestrationReadScope,
   [WS_METHODS.serverReportClientError]: AuthOrchestrationReadScope,
   [WS_METHODS.scheduledTasksSubscribe]: AuthOrchestrationReadScope,

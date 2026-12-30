@@ -440,6 +440,12 @@ import {
   ServerUpsertKeybindingResult,
 } from "./server.ts";
 import {
+  AtalayaCapacity,
+  AtalayaOrderError,
+  AtalayaOrderInput,
+  AtalayaOrderResult,
+} from "./atalaya.ts";
+import {
   HostResourcesSnapshot,
   ResourceTelemetryHistory,
   ResourceTelemetryHistoryInput,
@@ -711,6 +717,8 @@ export const WS_METHODS = {
   serverListTextGeneratorModels: "server.listTextGeneratorModels",
   serverPrepareTriage: "server.prepareTriage",
   serverSignalProcess: "server.signalProcess",
+  atalayaGetCapacity: "atalaya.getCapacity",
+  atalayaOrder: "atalaya.order",
   serverReportClientActivity: "server.reportClientActivity",
   serverGetUsageSummary: "server.getUsageSummary",
   serverRefreshUsageRates: "server.refreshUsageRates",
@@ -1399,6 +1407,18 @@ const WsServerSignalProcessRpc = Rpc.make(WS_METHODS.serverSignalProcess, {
   payload: ServerSignalProcessInput,
   success: ServerSignalProcessResult,
   error: EnvironmentAuthorizationError,
+});
+
+const WsAtalayaGetCapacityRpc = Rpc.make(WS_METHODS.atalayaGetCapacity, {
+  payload: Schema.Struct({}),
+  success: Schema.NullOr(AtalayaCapacity),
+  error: EnvironmentAuthorizationError,
+});
+
+const WsAtalayaOrderRpc = Rpc.make(WS_METHODS.atalayaOrder, {
+  payload: AtalayaOrderInput,
+  success: AtalayaOrderResult,
+  error: Schema.Union([AtalayaOrderError, EnvironmentAuthorizationError]),
 });
 
 const WsCloudGetRelayClientStatusRpc = Rpc.make(WS_METHODS.cloudGetRelayClientStatus, {
@@ -2916,6 +2936,8 @@ export const WsRpcGroup = RpcGroup.make(
   WsServerGetWrappedHistoryRpc,
   WsServerGetModelPricesRpc,
   WsServerSignalProcessRpc,
+  WsAtalayaGetCapacityRpc,
+  WsAtalayaOrderRpc,
   WsWorkflowsSubscribeRpc,
   WsWorkflowsCountsRpc,
   WsWorkflowsGetRpc,
