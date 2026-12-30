@@ -1,8 +1,14 @@
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
-import { atalayaExtension, atalayaSplitOptions } from "@t3tools/client-runtime/atalaya";
+import {
+  atalayaExtension,
+  atalayaJobThread,
+  atalayaSplitOptions,
+} from "@t3tools/client-runtime/atalaya";
+import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
 import type { AtalayaCapacity, AtalayaOrderInput, AtalayaSplit } from "@t3tools/contracts/atalaya";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import { Link } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
 import { T, useGT } from "gt-react";
 import { ArrowUpRightIcon } from "lucide-react";
@@ -13,14 +19,16 @@ import { useNowMinute } from "../../hooks/useNowMinute";
 import { useFormattingLocale } from "../../i18n/I18nProvider";
 import { cn } from "../../lib/utils";
 import { useIsClientHostEnvironment } from "../../state/clientHostEnvironment";
+import { useQuietThreadShells } from "../../state/entities";
 import { environmentPresentations } from "../../state/presentation";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
+import { buildThreadRouteParams } from "../../threadRoutes";
 import { formatShortTimestamp } from "../../timestampFormat";
 import { Button } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "../ui/popover";
 import { Select, SelectItem, SelectPopup, SelectTrigger, SelectValue } from "../ui/select";
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem } from "../ui/sidebar";
+import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from "../ui/sidebar";
 
 type GT = ReturnType<typeof useGT>;
 
@@ -52,11 +60,12 @@ function SidebarAtalayaRow(props: {
 }) {
   const { capacity } = props;
   const gt = useGT();
+  const [open, setOpen] = useState(false);
   const queue = capacity.ciQueue ?? 0;
   return (
     <SidebarMenu>
       <SidebarMenuItem>
-        <Popover>
+        <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger render={<SidebarMenuButton type="button" size="sm" />}>
             {capacity.totalVcpus > 0 ? (
               <span className="w-14 shrink-0">
@@ -73,7 +82,7 @@ function SidebarAtalayaRow(props: {
             ) : null}
           </PopoverTrigger>
           <PopoverPopup side="top" align="start" width="md">
-            <AtalayaDetails {...props} />
+            <AtalayaDetails {...props} onClose={() => setOpen(false)} />
           </PopoverPopup>
         </Popover>
       </SidebarMenuItem>
@@ -123,6 +132,7 @@ function SplitBar(props: { readonly capacity: AtalayaCapacity; readonly labelled
 function AtalayaDetails(props: {
   readonly environmentId: EnvironmentId;
   readonly capacity: AtalayaCapacity;
+  readonly onClose: () => void;
 }) {
   const { environmentId, capacity } = props;
   const gt = useGT();
@@ -187,21 +197,13 @@ function AtalayaDetails(props: {
                 : gt({ context: "CI jobs waiting in line" })`${{ count: capacity.ciQueue }} queued`}
           </dd>
         </div>
-        {capacity.jobs.map((job, index) => (
-          // oxlint-disable-next-line react/no-array-index-key -- jobs have no id, and two can share a worktree
-          <div key={index} className="flex justify-between gap-3">
-            <dt className="font-medium text-foreground">
-              <T>Local job</T>
-            </dt>
-            <dd dir="auto" className="min-w-0 truncate">
-              {job.worktree ?? gt`Unknown`}
-              {job.startedAt === null
-                ? null
-                : ` · ${gt({ context: "how long a job has run" })`${{ minutes: Math.max(0, Math.floor((now - job.startedAt) / 60_000)) }} min`}`}
-            </dd>
-          </div>
-        ))}
       </dl>
+      <AtalayaJobs
+        environmentId={environmentId}
+        jobs={capacity.jobs}
+        now={now}
+        onClose={props.onClose}
+      />
       <AtalayaActions
         environmentId={environmentId}
         capacity={capacity}
@@ -228,6 +230,68 @@ function AtalayaDetails(props: {
         </div>
       ) : null}
     </div>
+  );
+}
+
+function AtalayaJobs(props: {
+  readonly environmentId: EnvironmentId;
+  readonly jobs: AtalayaCapacity["jobs"];
+  readonly now: number;
+  readonly onClose: () => void;
+}) {
+  const { environmentId, jobs, now, onClose } = props;
+  const gt = useGT();
+  const threads = useQuietThreadShells();
+  const { isMobile, setOpenMobile } = useSidebar();
+  if (jobs.length === 0) return null;
+  return (
+    <section className="flex flex-col gap-1.5">
+      <h3 className="font-medium text-foreground">
+        <T>Local jobs</T>
+      </h3>
+      <ul className="flex flex-col gap-1.5">
+        {jobs.map((job, index) => {
+          const thread = atalayaJobThread(threads, environmentId, job.worktree);
+          return (
+            // oxlint-disable-next-line react/no-array-index-key -- jobs have no id, and two can share a worktree
+            <li key={index}>
+              <div className="flex items-baseline justify-between gap-3">
+                {thread === null ? (
+                  <span dir="auto" className="min-w-0 truncate">
+                    {job.worktree ?? gt`Unknown`}
+                  </span>
+                ) : (
+                  <Link
+                    to="/$environmentId/$threadId"
+                    params={buildThreadRouteParams(scopeThreadRef(environmentId, thread.id))}
+                    dir="auto"
+                    className="min-w-0 truncate rounded-sm text-foreground outline-hidden ring-ring hover:underline focus-visible:ring-2 focus-visible:ring-inset"
+                    onClick={() => {
+                      onClose();
+                      if (isMobile) setOpenMobile(false);
+                    }}
+                  >
+                    {thread.title}
+                  </Link>
+                )}
+                {job.startedAt === null ? null : (
+                  <span className="shrink-0">
+                    {gt({
+                      context: "how long a job has run",
+                    })`${{ minutes: Math.max(0, Math.floor((now - job.startedAt) / 60_000)) }} min`}
+                  </span>
+                )}
+              </div>
+              {job.command === null ? null : (
+                <code dir="ltr" className="line-clamp-2 font-mono text-2xs wrap-anywhere">
+                  {job.command}
+                </code>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

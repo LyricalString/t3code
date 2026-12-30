@@ -58,6 +58,7 @@ const VerdaReply = Schema.Struct({
     trabajos: Schema.Array(
       Schema.Struct({
         worktree: Schema.NullOr(Schema.String),
+        orden: Schema.NullOr(Schema.String),
         desde: Schema.NullOr(Schema.Number),
       }),
     ),
@@ -120,7 +121,11 @@ function toCapacity({ local, coste, ordenes }: VerdaReply): AtalayaCapacity | nu
         ? []
         : [{ kind, percent: Math.max(...percents), high: readings.some(({ alto }) => alto) }];
     }),
-    jobs: local.trabajos.map((job) => ({ worktree: job.worktree, startedAt: job.desde })),
+    jobs: local.trabajos.map((job) => ({
+      worktree: job.worktree,
+      command: job.orden,
+      startedAt: job.desde,
+    })),
     order:
       order === undefined
         ? null

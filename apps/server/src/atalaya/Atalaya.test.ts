@@ -27,7 +27,7 @@ const verda = {
     fin: 1_800_000_000_000,
     eurHora: 0.2,
     cajas: [box(32, 16, 40), box(8, 0, 91, true)],
-    trabajos: [{ worktree: "wt-a", orden: "dy test --secret", desde: 1_799_999_000_000 }],
+    trabajos: [{ worktree: "wt-a", orden: "dy test a.test.ts", desde: 1_799_999_000_000 }],
   },
   ordenes: [
     { id: "other", nombre: "ci1", estado: "fallo", detalle: "not ours" },
@@ -47,7 +47,7 @@ const withAtalaya = (answer: (request: HttpClientRequest.HttpClientRequest) => R
     ),
   );
 
-it.effect("sums the machines and leaves out accounts, commands and other orders", () =>
+it.effect("sums the machines and leaves out accounts and other orders", () =>
   Effect.gen(function* () {
     const capacity = yield* (yield* Atalaya.Atalaya).read;
     assert.deepStrictEqual(capacity, {
@@ -60,7 +60,7 @@ it.effect("sums the machines and leaves out accounts, commands and other orders"
       endsAt: 1_800_000_000_000,
       eurPerHour: 0.2 * 1.21,
       resources: [{ kind: "cpu", percent: 91, high: true }],
-      jobs: [{ worktree: "wt-a", startedAt: 1_799_999_000_000 }],
+      jobs: [{ worktree: "wt-a", command: "dy test a.test.ts", startedAt: 1_799_999_000_000 }],
       order: { id: "ours", state: "pending", detail: null },
     });
   }).pipe(Effect.provide(withAtalaya(() => Response.json(verda)))),

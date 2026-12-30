@@ -1,3 +1,4 @@
+import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { NonNegativeInt, PositiveInt } from "./baseSchemas.ts";
 
@@ -39,7 +40,10 @@ export const AtalayaCapacity = Schema.Struct({
   ),
   jobs: Schema.Array(
     Schema.Struct({
+      /** The worktree's folder name, not its path. */
       worktree: Schema.NullOr(Schema.String),
+      /** Atalaya has already taken out environment assignments. */
+      command: Schema.NullOr(Schema.String).pipe(Schema.withDecodingDefault(Effect.succeed(null))),
       startedAt: Schema.NullOr(NonNegativeInt),
     }),
   ),
