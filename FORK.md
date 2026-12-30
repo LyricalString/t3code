@@ -62,6 +62,24 @@ The installed app (`/Applications/T3 Code (Beta).app`, 0.1.13, `app.asar` dated
 2026-11-20) is untouched while you run the fork from source; installing a fork
 release (row #4) replaces it in place and the fork keeps updating in place.
 
+## Seeing a change in the installed app
+
+The installed app loads its interface from this checkout's `apps/web/dist`, through **View → Use
+Custom Frontend…** (`customFrontend` in `~/.t3/userdata/desktop-settings.json`; check it there). So
+an interface change needs no release:
+
+| What changed                                                       | How to see it with the real threads                                                                 |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------- |
+| `apps/web`, or `packages/client-runtime` code the web uses         | `vp build` in `apps/web` (about 15 s). The window reloads itself and running agents carry on        |
+| The same, with hot reload                                          | `vp run dev:web`, then paste its Local URL into **Use Custom Frontend…**. It starts only Vite       |
+| `apps/server`, `apps/desktop`, or a field the server must now send | A fork release (row #4). Installing it restarts the app, which stops running agents: ask Alex first |
+
+The new interface then talks to the older installed server until the next release. Give every new
+field in a server reply a decoding default, or the part of the interface that reads it fails.
+
+`vp` is not on the PATH here: use `node_modules/.bin/vp`. Full guide:
+[custom-frontends.md](docs/user/custom-frontends.md).
+
 ## Verifying
 
 ```sh
