@@ -128,6 +128,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
     let startedCount = 0;
     // Anything thrown here (an attachment the server can no longer take)
     // fails every selection; the draft restore below still runs.
+    const draftSession = draftId ? useComposerDraftStore.getState().getDraftSession(draftId) : null;
+    const chosenTitle = draftSession?.title;
     const sendResult = await settlePromise(async () => {
       const attachments = await attachmentsPromise;
       if (draftChangedDuringPreparation())
@@ -139,8 +141,9 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
       const context = buildOutgoingMessageContext(
         boundAttachmentIds(attachments, attachmentsSnapshot),
       );
-      const title = deriveComposerSendTitle(sendSnapshot, m);
+      const title = chosenTitle ?? deriveComposerSendTitle(sendSnapshot, m);
       clearComposerDraftContent(composerDraftTarget);
+      if (draftId) useComposerDraftStore.getState().setDraftTitle(draftId, "");
       if (currentRouteThreadKeyRef.current === routeThreadKey) {
         promptRef.current = "";
         composerRef.current?.resetCursorState();
@@ -158,10 +161,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
         appAtomRegistry.get(fanoutSelectionsAtom) === submittedSelections;
       setThreadError(threadId, null);
       // Every thread a group draft starts joins the draft's group.
-      const group = draftSendGroup(
-        draftId ? useComposerDraftStore.getState().getDraftSession(draftId)?.group : undefined,
-        environmentId,
-      );
+      const group = draftSendGroup(draftSession?.group, environmentId);
       const starts = Promise.all(
         targets.map(async (target) => {
           const started = await startFanoutThread({
@@ -190,7 +190,7 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
                     }),
                   },
                   modelSelection: target.selection,
-                  titleSeed: title,
+                  ...(chosenTitle === undefined ? { titleSeed: title } : {}),
                   runtimeMode,
                   interactionMode: DEFAULT_INTERACTION_MODE,
                   bootstrap: {
@@ -261,6 +261,8 @@ export function useMultipleModelSend(input: MultipleModelSendInput) {
       appAtomRegistry.set(fanoutSelectionsAtom, failedSelections);
       if (clearedDraft) {
         restoreComposerDraft(composerDraftTarget, sendSnapshot);
+        if (draftId && chosenTitle)
+          useComposerDraftStore.getState().setDraftTitle(draftId, chosenTitle);
         if (composerRef.current && currentRouteThreadKeyRef.current === routeThreadKey) {
           promptRef.current = sendSnapshot.draftText;
           composerRef.current.resetCursorState({

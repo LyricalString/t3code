@@ -1607,7 +1607,8 @@ export function useComposerSend(input: ComposerSendInput) {
     clearComposerDraftContent(composerDraftTarget, { keepSavedUntil: messageSent.promise });
     writeToEditor("");
 
-    const title = deriveComposerSendTitle(sendSnapshot, m);
+    const chosenTitle = isLocalDraftThread ? draftThread?.title : undefined;
+    const title = chosenTitle ?? deriveComposerSendTitle(sendSnapshot, m);
     const threadCreateModelSelection = createModelSelection(
       ctxSelectedModelSelection.instanceId,
       ctxSelectedModel || activeProjectDefaultModelSelection?.model || DEFAULT_MODEL,
@@ -1746,7 +1747,8 @@ export function useComposerSend(input: ComposerSendInput) {
             }),
           },
           modelSelection: ctxSelectedModelSelection,
-          titleSeed: title,
+          // A seed asks the server to generate a title over it.
+          ...(chosenTitle === undefined ? { titleSeed: title } : {}),
           runtimeMode,
           interactionMode: DEFAULT_INTERACTION_MODE,
           dispatchMode: turnDispatchMode,

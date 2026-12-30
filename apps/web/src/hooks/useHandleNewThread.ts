@@ -134,6 +134,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       getDraftThread,
       applyStickyState,
       setDraftThreadContext,
+      setDraftTitle,
       setLogicalProjectDraftThreadId,
       setModelSelection,
       setPrompt,
@@ -323,6 +324,8 @@ export function createNewThreadHandler(router: AnyRouter) {
             workspaceExplicit: false,
           };
         }
+        // Its title named text that is gone.
+        if (!isDraftAlreadyOpen) setDraftTitle(emptyStoredDraftThread.draftId, "");
         if (workspaceContext) {
           setDraftThreadContext(emptyStoredDraftThread.draftId, {
             ...workspaceContext,

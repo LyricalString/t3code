@@ -1,7 +1,8 @@
 import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, MessageId, ProjectId, ThreadId } from "@t3tools/contracts/baseSchemas";
-import { Profiler, type DragEvent as ReactDragEvent } from "react";
+import { Profiler, useState, type DragEvent as ReactDragEvent } from "react";
 import { expect, it, vi } from "vite-plus/test";
+import { userEvent } from "vite-plus/test/browser";
 
 import { act, render } from "../../../test/render";
 import { formatAssistantCitationForComposer } from "../../composer-logic";
@@ -19,6 +20,7 @@ function DraftBlock(props: {
 }) {
   const routeDraftId = props.routeDraftId ?? null;
   const terminalLabels = props.terminalLabels ?? NO_TERMINAL_LABELS;
+  const [renamingDraftId, setRenamingDraftId] = useState<DraftId | null>(null);
   const { draftIds, routeDraftComposer } = useSidebarDrafts(null, routeDraftId, terminalLabels);
   return (
     <SidebarDraftBlock
@@ -29,6 +31,8 @@ function DraftBlock(props: {
       projectByKey={new Map()}
       projectDisplayNameByKey={props.projectDisplayNameByKey ?? new Map()}
       routeDraftId={routeDraftId}
+      renamingDraftId={renamingDraftId}
+      onRenamingDraftChange={setRenamingDraftId}
       layout={DEFAULT_SIDEBAR_ROW_LAYOUT}
       onNavigateToDraft={vi.fn()}
       onDraftContextMenu={vi.fn()}
@@ -103,6 +107,50 @@ it("keeps draft previews current through edits, promotion and removal", async ()
   await expect.element(row).toHaveAccessibleName("Next draft preview, Unsent draft");
   await act(() => initial.clearDraftThread(nextDraftId));
   await expect.element(row).not.toBeInTheDocument();
+});
+
+it("keeps a chosen title over the draft text until it is cleared", async () => {
+  const initial = useComposerDraftStore.getState();
+  using _store = {
+    [Symbol.dispose]: () => useComposerDraftStore.setState(initial, true),
+  };
+  useComposerDraftStore.setState({
+    draftsByThreadKey: {},
+    draftThreadsByThreadKey: {},
+    logicalProjectDraftThreadKeyByLogicalProjectKey: {},
+  });
+  const environmentId = EnvironmentId.make("draft-title-environment");
+  const draftId = DraftId.make("draft-title");
+  initial.setProjectDraftThreadId(
+    scopeProjectRef(environmentId, ProjectId.make("draft-title-project")),
+    draftId,
+    { threadId: ThreadId.make("draft-title-thread") },
+  );
+  initial.setPrompt(draftId, "Once the other chat ends, do this");
+  await using screen = await render(
+    <ul>
+      <DraftBlock />
+    </ul>,
+  );
+  const row = screen.getByTestId("sidebar-draft-row");
+  const editor = screen.getByRole("textbox", { name: "Thread title" });
+
+  await screen.getByText("Once the other chat ends, do this").dblClick();
+  await editor.fill("Phase two");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(row).toHaveAccessibleName("Phase two, Unsent draft");
+
+  // Workspace changes rebuild the session, and must carry the title.
+  await act(() => {
+    initial.setPrompt(draftId, "Edited text");
+    initial.setDraftThreadContext(draftId, { branch: "feature" });
+  });
+  await expect.element(row).toHaveAccessibleName("Phase two, Unsent draft");
+
+  await screen.getByText("Phase two").dblClick();
+  await editor.fill("");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(row).toHaveAccessibleName("Edited text, Unsent draft");
 });
 
 it("lays a right-to-left project name out right to left above the draft preview", async () => {

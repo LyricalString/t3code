@@ -507,6 +507,7 @@ const PersistedDraftThreadState = Schema.Struct({
   ),
   worktreeRepositories: Schema.optionalKey(Schema.Array(Schema.String)),
   group: Schema.optionalKey(ThreadGroup),
+  title: Schema.optionalKey(Schema.String),
   promotedTo: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -621,6 +622,8 @@ export interface DraftSessionState {
    * own draft for the project: it is never the one an ordinary New thread opens.
    */
   group?: ThreadGroup;
+  /** Chosen by the user; the thread keeps it when the draft is sent. */
+  title?: string;
   promotedTo?: ScopedThreadRef | null;
 }
 
@@ -740,6 +743,8 @@ interface ComposerDraftStoreState {
       worktreeRepositories?: ReadonlyArray<string> | null;
     },
   ) => void;
+  /** A blank title removes it. */
+  setDraftTitle: (draftId: DraftId, title: string) => void;
   clearProjectDraftThreadId: (projectRef: ScopedProjectRef) => void;
   clearProjectDraftThreadById: (
     projectRef: ScopedProjectRef,
@@ -1925,6 +1930,7 @@ function createDraftThreadState(
       ? { worktreeRepositories: existingThread.worktreeRepositories }
       : {}),
     ...(group ? { group } : {}),
+    ...(existingThread?.title ? { title: existingThread.title } : {}),
     promotedTo: null,
   };
 }
@@ -1989,6 +1995,7 @@ function draftThreadsEqual(left: DraftThreadState | undefined, right: DraftThrea
     checkoutPullRequestsEqual(left.checkoutPullRequest, right.checkoutPullRequest) &&
     worktreeRepositoriesEqual(left.worktreeRepositories, right.worktreeRepositories) &&
     sameThreadGroup(left.group, right.group) &&
+    left.title === right.title &&
     scopedThreadRefsEqual(left.promotedTo, right.promotedTo)
   );
 }
@@ -2184,6 +2191,9 @@ function normalizePersistedDraftThreads(
             }
           : {}),
         ...(isThreadGroup(candidateDraftThread.group) ? { group: candidateDraftThread.group } : {}),
+        ...(typeof candidateDraftThread.title === "string" && candidateDraftThread.title.length > 0
+          ? { title: candidateDraftThread.title }
+          : {}),
         promotedTo,
       };
     }
@@ -3036,6 +3046,7 @@ function toHydratedDraftThreadState(
       ? { worktreeRepositories: persistedDraftThread.worktreeRepositories }
       : {}),
     ...(persistedDraftThread.group ? { group: persistedDraftThread.group } : {}),
+    ...(persistedDraftThread.title ? { title: persistedDraftThread.title } : {}),
     promotedTo: persistedDraftThread.promotedTo
       ? scopeThreadRef(
           persistedDraftThread.promotedTo.environmentId as EnvironmentId,
@@ -3339,6 +3350,7 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               ...(checkoutPullRequest ? { checkoutPullRequest } : {}),
               ...(worktreeRepositories ? { worktreeRepositories } : {}),
               ...(existing.group ? { group: existing.group } : {}),
+              ...(existing.title ? { title: existing.title } : {}),
               promotedTo: existing.promotedTo ?? null,
             };
             const isUnchanged =
@@ -3385,6 +3397,25 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
                     },
                   }
                 : {}),
+            };
+          });
+        },
+        setDraftTitle: (draftId, title) => {
+          set((state) => {
+            const existing = state.draftThreadsByThreadKey[draftId];
+            const nextTitle = title.trim();
+            if (
+              !existing ||
+              isDraftThreadPromoting(existing) ||
+              nextTitle === (existing.title ?? "")
+            )
+              return state;
+            const { title: _previousTitle, ...untitled } = existing;
+            return {
+              draftThreadsByThreadKey: {
+                ...state.draftThreadsByThreadKey,
+                [draftId]: nextTitle ? { ...untitled, title: nextTitle } : untitled,
+              },
             };
           });
         },

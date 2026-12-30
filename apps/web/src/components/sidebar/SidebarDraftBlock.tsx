@@ -37,6 +37,7 @@ import {
   JUMP_HINT_SLOT_CLASS_NAME,
   JumpHintBadge,
   sidebarCardHeightRem,
+  ThreadRenameInput,
 } from "./SidebarThreadRow";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { resolveSidebarRowLines, type SidebarRowLayout } from "./sidebarRowLayout";
@@ -124,8 +125,31 @@ export function draftTerminalLabel(
   return terminalLabels.get(`${session.environmentId}:${session.threadId}`) ?? null;
 }
 
+function DraftRenameField(props: { draftId: DraftId; initialTitle: string; onEnd: () => void }) {
+  const [title, setTitle] = useState(props.initialTitle);
+  return (
+    <div className="mt-0.5 flex">
+      <ThreadRenameInput
+        title={title}
+        onTitleChange={setTitle}
+        onCommit={() => {
+          // Confirming the untouched preview is not a choice of title.
+          if (title !== props.initialTitle)
+            useComposerDraftStore.getState().setDraftTitle(props.draftId, title);
+          props.onEnd();
+        }}
+        onCancel={props.onEnd}
+      />
+    </div>
+  );
+}
+
 const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   draftId: DraftId;
+  title: string | null;
+  isRenaming: boolean;
+  onRenameStart: (draftId: DraftId) => void;
+  onRenameEnd: () => void;
   composer: ComposerThreadDraftState | null;
   fallbackLabel: string | null;
   project: ProjectFaviconProject | null;
@@ -170,7 +194,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     composer.terminalContexts.length +
     composer.previewAnnotations.length +
     composer.reviewComments.length;
-  const preview =
+  const contentPreview =
     promptPreview.length > 0
       ? promptPreview
       : attachmentCount === 0 && props.fallbackLabel !== null
@@ -182,6 +206,7 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               other: part`${{ count: attachmentCount }} attachments`,
             },
           )}`;
+  const preview = props.title ?? contentPreview;
   const accessibility = resolveSidebarRowAccessibility({
     title: preview,
     statusLabel: gt`Unsent draft`,
@@ -284,12 +309,23 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
               {props.jumpLabel ? <JumpHintBadge label={props.jumpLabel} /> : null}
             </span>
           </div>
-          <div
-            className="mt-0.5 truncate text-start text-sm font-medium text-foreground/90"
-            dir={markdownProseDirection(preview)}
-          >
-            {preview}
-          </div>
+          {props.isRenaming ? (
+            <DraftRenameField
+              draftId={draftId}
+              initialTitle={props.title ?? contentPreview}
+              onEnd={props.onRenameEnd}
+            />
+          ) : (
+            <div
+              className="mt-0.5 truncate text-start text-sm font-medium text-foreground/90"
+              dir={
+                props.title === null ? markdownProseDirection(preview) : textDirection(props.title)
+              }
+              onDoubleClick={() => props.onRenameStart(draftId)}
+            >
+              {preview}
+            </div>
+          )}
         </div>
       </div>
     </li>
@@ -363,6 +399,8 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
   projectIconFallbacksByKey?: ReadonlyMap<string, ReadonlyArray<EnvironmentProject>>;
   projectDisplayNameByKey: ReadonlyMap<string, string>;
   routeDraftId: string | null;
+  renamingDraftId: DraftId | null;
+  onRenamingDraftChange: (draftId: DraftId | null) => void;
   layout: SidebarRowLayout;
   onNavigateToDraft: (draftId: DraftId) => void;
   onDraftContextMenu: (
@@ -407,6 +445,10 @@ export const SidebarDraftBlock = memo(function SidebarDraftBlock(props: {
           <SidebarDraftRow
             key={draftId}
             draftId={draftId}
+            title={session.title ?? null}
+            isRenaming={draftId === props.renamingDraftId}
+            onRenameStart={props.onRenamingDraftChange}
+            onRenameEnd={() => props.onRenamingDraftChange(null)}
             composer={composer}
             fallbackLabel={
               draftTerminalLabel(session, props.terminalLabels) ??

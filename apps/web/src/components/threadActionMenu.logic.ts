@@ -47,6 +47,7 @@ export type ThreadActionMenuId =
 export type GroupMenuId = "groups" | "group" | `group:${string}` | "ungroup";
 
 export type DraftActionMenuId =
+  | "rename"
   | "copy"
   | "copy-path"
   | "copy-branch"
@@ -62,6 +63,7 @@ export function buildDraftActionMenuItems(
   resolve: MessageResolver = mSource,
 ): ReadonlyArray<ContextMenuItem<DraftActionMenuId>> {
   return [
+    { id: "rename", label: resolve(msg("Rename…")), icon: "pencil" },
     {
       id: "copy",
       label: resolve(msg({ context: "submenu of things to copy" })`Copy`),
