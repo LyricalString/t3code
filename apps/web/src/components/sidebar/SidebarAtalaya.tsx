@@ -6,7 +6,13 @@ import {
 } from "@t3tools/client-runtime/atalaya";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { squashAtomCommandFailure } from "@t3tools/client-runtime/state/runtime";
-import type { AtalayaCapacity, AtalayaOrderInput, AtalayaSplit } from "@t3tools/contracts/atalaya";
+import type {
+  AtalayaCapacity,
+  AtalayaMachine,
+  AtalayaOrderInput,
+  AtalayaSetupStep,
+  AtalayaSplit,
+} from "@t3tools/contracts/atalaya";
 import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import { Link } from "@tanstack/react-router";
 import * as Atom from "effect/reactivity/Atom";
@@ -69,7 +75,7 @@ function SidebarAtalayaRow(props: {
           <PopoverTrigger render={<SidebarMenuButton type="button" size="sm" />}>
             {capacity.totalVcpus > 0 ? (
               <span className="w-14 shrink-0">
-                <SplitBar capacity={capacity} />
+                <SplitBar ciVcpus={capacity.ciVcpus} vcpus={capacity.totalVcpus} />
               </span>
             ) : null}
             <span className="min-w-0 truncate text-sidebar-foreground tabular-nums">
@@ -105,10 +111,14 @@ function rowLabel(gt: GT, capacity: AtalayaCapacity): string {
   }
 }
 
-function SplitBar(props: { readonly capacity: AtalayaCapacity; readonly labelled?: boolean }) {
+function SplitBar(props: {
+  readonly ciVcpus: number;
+  readonly vcpus: number;
+  readonly labelled?: boolean;
+}) {
   const gt = useGT();
-  const { ciVcpus, totalVcpus } = props.capacity;
-  const local = totalVcpus - ciVcpus;
+  const { ciVcpus, vcpus } = props;
+  const local = vcpus - ciVcpus;
   const part = cn(
     "min-w-0 truncate",
     props.labelled ? "h-5 px-1.5 text-2xs leading-5 font-semibold text-black" : "h-1.5",
@@ -127,6 +137,70 @@ function SplitBar(props: { readonly capacity: AtalayaCapacity; readonly labelled
       ) : null}
     </span>
   );
+}
+
+/** One machine: its split when it takes work, otherwise how far its setup is. */
+function MachineRow(props: { readonly machine: AtalayaMachine; readonly now: number }) {
+  const { machine, now } = props;
+  const { setup } = machine;
+  const gt = useGT();
+  return (
+    <li className="col-span-2 grid grid-cols-subgrid items-center gap-y-1">
+      <span className={machine.ready ? "text-foreground" : undefined}>
+        {gt`${{ count: machine.vcpus }} vCPU`}
+      </span>
+      {machine.ready ? (
+        <SplitBar ciVcpus={machine.ciVcpus} vcpus={machine.vcpus} labelled />
+      ) : setup === null ? (
+        <span className="text-warning-foreground">{gt`Not responding`}</span>
+      ) : (
+        <>
+          <span aria-hidden className="flex gap-0.5">
+            {Array.from({ length: setup.steps }, (_, index) => (
+              <span
+                key={index}
+                className={cn(
+                  "h-1 flex-1 rounded-full",
+                  index + 1 < setup.step
+                    ? "bg-muted-foreground"
+                    : index + 1 === setup.step
+                      ? "bg-warning"
+                      : "bg-foreground/10",
+                )}
+              />
+            ))}
+          </span>
+          <span className="col-start-2 flex justify-between gap-3">
+            <span>{setupLabel(gt, setup.kind)}</span>
+            {setup.startedAt === null ? null : (
+              <span className="shrink-0">
+                {gt({
+                  context: "how long a job has run",
+                })`${{ minutes: Math.max(0, Math.floor((now - setup.startedAt) / 60_000)) }} min`}
+              </span>
+            )}
+          </span>
+        </>
+      )}
+    </li>
+  );
+}
+
+function setupLabel(gt: GT, kind: AtalayaSetupStep | null): string {
+  switch (kind) {
+    case "boot":
+      return gt`Starting the machine`;
+    case "docker":
+      return gt`Installing Docker`;
+    case "tools":
+      return gt`Installing Node and Bun`;
+    case "browser":
+      return gt`Installing the browser`;
+    case "database":
+      return gt`Preparing SQL Server`;
+    case null:
+      return gt`Preparing the machine`;
+  }
 }
 
 function AtalayaDetails(props: {
@@ -155,17 +229,29 @@ function AtalayaDetails(props: {
         <PopoverTitle>
           <span className="text-foreground">
             {capacity.totalVcpus > 0
-              ? gt`${{ count: capacity.totalVcpus }} vCPU in the cloud`
+              ? // Without the machine list the total may include one still being set up.
+                capacity.machines.length > 0
+                ? gt`${{ count: capacity.totalVcpus }} vCPU ready`
+                : gt`${{ count: capacity.totalVcpus }} vCPU`
               : rowLabel(gt, capacity)}
           </span>
         </PopoverTitle>
         {capacity.endsAt === null ? null : (
-          <span>{gt({
+          <span className="shrink-0">{gt({
             context: "time the rental ends",
           })`until ${{ time: clock(capacity.endsAt) }}`}</span>
         )}
       </div>
-      {capacity.totalVcpus > 0 ? <SplitBar capacity={capacity} labelled /> : null}
+      {capacity.machines.length > 1 || capacity.machines.some((machine) => !machine.ready) ? (
+        <ul className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-2.5">
+          {capacity.machines.map((machine, index) => (
+            // oxlint-disable-next-line react/no-array-index-key -- machines have no id here
+            <MachineRow key={index} machine={machine} now={now} />
+          ))}
+        </ul>
+      ) : capacity.totalVcpus > 0 ? (
+        <SplitBar ciVcpus={capacity.ciVcpus} vcpus={capacity.totalVcpus} labelled />
+      ) : null}
       {capacity.resources.length > 0 ? (
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-3 gap-y-1.5">
           {capacity.resources.map(({ kind, percent, high }) => (

@@ -16,11 +16,34 @@ export const AtalayaSplit = Schema.Union([
 ]);
 export type AtalayaSplit = typeof AtalayaSplit.Type;
 
+export const AtalayaSetupStep = Schema.Literals(["boot", "docker", "tools", "browser", "database"]);
+export type AtalayaSetupStep = typeof AtalayaSetupStep.Type;
+
+export const AtalayaMachine = Schema.Struct({
+  vcpus: NonNegativeInt,
+  ciVcpus: NonNegativeInt,
+  /** It takes work now. Without a `setup`, a machine that is not ready has stopped answering. */
+  ready: Schema.Boolean,
+  setup: Schema.NullOr(
+    Schema.Struct({
+      step: PositiveInt,
+      steps: PositiveInt,
+      /** Null for a step this version does not know. */
+      kind: Schema.NullOr(AtalayaSetupStep),
+      startedAt: Schema.NullOr(NonNegativeInt),
+    }),
+  ),
+});
+export type AtalayaMachine = typeof AtalayaMachine.Type;
+
 export const AtalayaCapacity = Schema.Struct({
   state: Schema.Literals(["off", "searching", "preparing", "ready", "unsupervised"]),
   /** Where local checks run. */
   workOn: Schema.Literals(["mac", "cloud"]),
+  /** Only the machines that take work now. */
   totalVcpus: NonNegativeInt,
+  /** Every rented machine; empty from a server that does not send them. */
+  machines: Schema.Array(AtalayaMachine).pipe(Schema.withDecodingDefault(Effect.succeed([]))),
   /** The part of `totalVcpus` lent to CI now. */
   ciVcpus: NonNegativeInt,
   split: AtalayaSplit,

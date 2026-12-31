@@ -3,6 +3,7 @@ import {
   AtalayaOrderError,
   type AtalayaOrderInput,
   type AtalayaOrderResult,
+  type AtalayaSetupStep,
 } from "@t3tools/contracts/atalaya";
 import * as Context from "effect/Context";
 import * as Effect from "effect/Effect";
@@ -46,6 +47,14 @@ const VerdaReply = Schema.Struct({
       Schema.Struct({
         vcpus: Schema.Number,
         ci: Schema.Number,
+        lista: Schema.Boolean,
+        desde: Schema.NullOr(Schema.Number),
+        // An older Atalaya does not send it.
+        paso: Schema.optional(
+          Schema.NullOr(
+            Schema.Struct({ paso: Schema.Number, pasos: Schema.Number, clave: Schema.String }),
+          ),
+        ),
         recursos: Schema.Array(
           Schema.Struct({
             nombre: Schema.String,
@@ -94,6 +103,13 @@ const ORDER_STATES = {
   hecho: "done",
   fallo: "failed",
 } as const;
+const SETUP_STEPS: Record<string, AtalayaSetupStep> = {
+  arranque: "boot",
+  docker: "docker",
+  herramientas: "tools",
+  navegador: "browser",
+  sql: "database",
+};
 const RESOURCES = [
   ["cpu", "CPU"],
   ["memory", "memoria"],
@@ -102,12 +118,26 @@ const RESOURCES = [
 
 function toCapacity({ local, coste, ordenes }: VerdaReply): AtalayaCapacity | null {
   if (!local.disponible) return null;
+  const ready = local.cajas.filter((box) => box.lista);
   const order = ordenes.find((entry) => entry.nombre === "local");
   return {
     state: STATES[local.estado],
     workOn: local.trabajoEn === "mac" ? "mac" : "cloud",
-    totalVcpus: local.cajas.reduce((sum, box) => sum + box.vcpus, 0),
-    ciVcpus: local.cajas.reduce((sum, box) => sum + box.ci, 0),
+    totalVcpus: ready.reduce((sum, box) => sum + box.vcpus, 0),
+    ciVcpus: ready.reduce((sum, box) => sum + box.ci, 0),
+    machines: local.cajas.map((box) => ({
+      vcpus: box.vcpus,
+      ciVcpus: box.ci,
+      ready: box.lista,
+      setup: box.paso
+        ? {
+            step: box.paso.paso,
+            steps: box.paso.pasos,
+            kind: SETUP_STEPS[box.paso.clave] ?? null,
+            startedAt: box.desde,
+          }
+        : null,
+    })),
     split: local.ci.auto ? "auto" : (local.ci.fijo ?? 0),
     ciQueue: local.ci.cola,
     endsAt: local.fin,

@@ -11,6 +11,8 @@ const box = (vcpus: number, ci: number, cpu: number | null, alto = false) => ({
   id: "box-id",
   vcpus,
   ci,
+  lista: true,
+  desde: 1_799_990_000_000,
   recursos: [
     { nombre: "CPU", pct: cpu, alto },
     { nombre: "Espera E/S", pct: 3, alto: false },
@@ -26,7 +28,15 @@ const verda = {
     ci: { auto: true, fijo: null, cola: 3 },
     fin: 1_800_000_000_000,
     eurHora: 0.2,
-    cajas: [box(32, 16, 40), box(8, 0, 91, true)],
+    cajas: [
+      box(32, 16, 40),
+      box(8, 0, 91, true),
+      {
+        ...box(16, 0, null),
+        lista: false,
+        paso: { paso: 2, pasos: 5, clave: "docker", texto: "instalando Docker", lleva: "1 min" },
+      },
+    ],
     trabajos: [{ worktree: "wt-a", orden: "dy test a.test.ts", desde: 1_799_999_000_000 }],
   },
   ordenes: [
@@ -47,13 +57,23 @@ const withAtalaya = (answer: (request: HttpClientRequest.HttpClientRequest) => R
     ),
   );
 
-it.effect("sums the machines and leaves out accounts and other orders", () =>
+it.effect("sums the ready machines and leaves out accounts and other orders", () =>
   Effect.gen(function* () {
     const capacity = yield* (yield* Atalaya.Atalaya).read;
     assert.deepStrictEqual(capacity, {
       state: "ready",
       workOn: "cloud",
       totalVcpus: 40,
+      machines: [
+        { vcpus: 32, ciVcpus: 16, ready: true, setup: null },
+        { vcpus: 8, ciVcpus: 0, ready: true, setup: null },
+        {
+          vcpus: 16,
+          ciVcpus: 0,
+          ready: false,
+          setup: { step: 2, steps: 5, kind: "docker", startedAt: 1_799_990_000_000 },
+        },
+      ],
       ciVcpus: 16,
       split: "auto",
       ciQueue: 3,

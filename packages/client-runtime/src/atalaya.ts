@@ -29,7 +29,9 @@ export function atalayaExtension(
 
 /** Every split the rented machines allow, with the current one even when it no longer fits. */
 export function atalayaSplitOptions(capacity: AtalayaCapacity): ReadonlyArray<AtalayaSplit> {
-  const steps = Math.floor(capacity.totalVcpus / ATALAYA_SPLIT_STEP);
+  // A split also applies to the machines still being set up.
+  const rented = capacity.machines.reduce((sum, machine) => sum + machine.vcpus, 0);
+  const steps = Math.floor(Math.max(capacity.totalVcpus, rented) / ATALAYA_SPLIT_STEP);
   const options: AtalayaSplit[] = [
     "auto",
     ...Array.from({ length: steps + 1 }, (_, index) => index * ATALAYA_SPLIT_STEP),

@@ -12,6 +12,7 @@ const capacity: AtalayaCapacity = {
   state: "ready",
   workOn: "cloud",
   totalVcpus: 24,
+  machines: [],
   ciVcpus: 16,
   split: "auto",
   ciQueue: 0,
@@ -32,6 +33,22 @@ it("extends two hours past the current end, up to twelve hours from now", () => 
 it("keeps a fixed split selectable after the machines shrink", () => {
   expect(atalayaSplitOptions(capacity)).toEqual(["auto", 0, 8, 16, 24]);
   expect(atalayaSplitOptions({ ...capacity, split: 32 })).toEqual(["auto", 0, 8, 16, 24, 32]);
+});
+
+it("offers splits that count the machine being set up", () => {
+  const setup = { step: 2, steps: 5, kind: "docker", startedAt: NOW } as const;
+  const machines = [
+    { vcpus: 16, ciVcpus: 8, ready: true, setup: null },
+    { vcpus: 16, ciVcpus: 0, ready: false, setup },
+  ];
+  expect(atalayaSplitOptions({ ...capacity, totalVcpus: 16, machines })).toEqual([
+    "auto",
+    0,
+    8,
+    16,
+    24,
+    32,
+  ]);
 });
 
 it("names a job after the listed thread of its worktree, not a running subagent", () => {
