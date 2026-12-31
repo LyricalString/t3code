@@ -15,13 +15,14 @@ have resumed by itself.
 
 ## Customizations
 
-| #   | Change                                                                                                                                                                                                                                                                                                                              | Files                                                                          |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                                                                                                                                                                                          | `packages/provider-core/src/server/failure.ts`                                 |
-| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                                                                                                                                                                                         | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapter.ts`             |
-| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu (retired 2026-12-02 by #3's migration; the row bar survives, fed by the phase catalog)                                                                                                                                                                | `apps/web/src/threadColors.ts`                                                 |
-| 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built and merged 2026-12-02, see §#3)                                                                                                                                                            | §#3                                                                            |
-| 4   | Fork **release** pipeline: `pnpm fork:release --version X.Y.Z` builds a signed arm64 dmg with the upstream builder and publishes it to this repo's GitHub Releases, which the installed app self-updates from; Touch ID / Associated-Domains passkeys are unavailable (no provisioning profile), Microsoft browser login unaffected | `scripts/fork-release.ts`, `scripts/build-desktop-artifact.ts`, `package.json` |
+| #   | Change                                                                                                                                                                                                                                                                                                                              | Files                                                                                              |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| 1   | Provider **retry** budget 10 min → 3 h, overridable with `T3CODE_PROVIDER_RETRY_BUDGET_MS`                                                                                                                                                                                                                                          | `packages/provider-core/src/server/failure.ts`                                                     |
+| 1   | **Silence** budget (a request that returns no bytes at all) stays at upstream's 10 min, as its own constant                                                                                                                                                                                                                         | `packages/provider-core/src/server/failure.ts`, `ClaudeAdapter.ts`                                 |
+| 2   | Color label on sidebar rows — a local hue per thread, set from the row's menu (retired 2026-12-02 by #3's migration; the row bar survives, fed by the phase catalog)                                                                                                                                                                | `apps/web/src/threadColors.ts`                                                                     |
+| 3   | Thread **phases**: user-editable catalog; phase = reserved tag `phase:<slug>` — menu, row icon, settings, `t3 thread phase` + MCP (built and merged 2026-12-02, see §#3)                                                                                                                                                            | §#3                                                                                                |
+| 4   | Fork **release** pipeline: `pnpm fork:release --version X.Y.Z` builds a signed arm64 dmg with the upstream builder and publishes it to this repo's GitHub Releases, which the installed app self-updates from; Touch ID / Associated-Domains passkeys are unavailable (no provisioning profile), Microsoft browser login unaffected | `scripts/fork-release.ts`, `scripts/build-desktop-artifact.ts`, `package.json`                     |
+| 5   | **Retention**: `deleteIdleThreadsAfterDays` (off by default, per project) deletes whole conversation families idle that long, through the thread menu's own `thread.delete`. Never one with a pinned, snoozed, working, scheduled or recent thread                                                                                  | `apps/server/src/orchestration-v2/ThreadRetentionService.ts`, `packages/contracts/src/settings.ts` |
 
 Measured 2026-12-02: a Qwen run died at 22 of 299 Claude Code retries, about 10
 minutes in, while the spot box was being reprovisioned.
@@ -165,6 +166,19 @@ a hue that maps to none, drops without dispatch (neither ever painted a row). Th
 synchronously at app startup, before the store's debounced persist can rewrite the blob.
 Plan-refute verdict: holds-with-caveats @ 23d6d9a4; diff-refute 2026-12-02: holds, and the one
 fragile test it flagged was made deterministic; the board (Kanvas `t3-phases`) keeps the log.
+
+## #5: retention
+
+Set it by project, in `projectSettingsOverrides` of `~/.t3/userdata/settings.json`; it has no screen, because
+turning it on deletes for good. The value is in days, 7 at least, and `null` never deletes:
+
+```json
+"projectSettingsOverrides": { "<projectId>": { "deleteIdleThreadsAfterDays": 30 } }
+```
+
+The first sweep runs 15 minutes after the app starts, then every 15 minutes, 25 families at a time.
+A family is a conversation with its subagents, side chats and forks. Agent transcripts outside T3
+(`~/.claude`, `~/.codex`) are not touched.
 
 ## Syncing with upstream
 

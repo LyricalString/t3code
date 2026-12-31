@@ -857,6 +857,7 @@ const unreadableSettings = (
   enableAgentBrowserAccess: false,
   defaultRuntimeMode: "approval-required",
   sidebarAutoSettleAfterDays: null,
+  deleteIdleThreadsAfterDays: null,
   sidebarAutoSettleOnMerge: false,
   promptSuggestionsEnabled: false,
   telemetryTier: "off",
