@@ -164,6 +164,7 @@ import {
   markFollowUpDraft,
   readComposerDraftPrompt,
   resolveLiveComposerDraftTarget,
+  terminalContextDedupKey,
   useComposerDraftStore,
   useComposerThreadDraft,
 } from "../../composerDraftStore";
@@ -4824,22 +4825,37 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       },
       addTerminalContext: (selection: TerminalContextSelection) => {
         if (speechInput.freezesEditor || !activeThread) return;
-        // Only a pasted terminal chip can join an answer; a direct selection waits for the question.
-        if (activePendingProgress) {
-          toastManager.add({
-            type: "info",
-            title: m(msg("Terminal output can't be added to a question answer.")),
-            description: m(msg("Answer or dismiss the question first, then add it to chat.")),
-          });
-          return;
-        }
-        const snapshot = readComposerSnapshotStable();
         const context = {
           id: randomUUID(),
           threadId: activeThread.id,
           createdAt: new Date().toISOString(),
           ...selection,
         };
+        if (activePendingProgress) {
+          // Text in the answer replaces selected options, so a question that requires them can't take any.
+          if (!canInsertComposerText || requiresSelections) {
+            toastManager.add({
+              type: "info",
+              title: m(msg("Terminal output can't be added to a question answer.")),
+              description: m(msg("Answer or dismiss the question first, then add it to chat.")),
+            });
+            return;
+          }
+          if (isLiteralPendingAnswer) {
+            insertComposerTextStable(selection.text, "cursor");
+            return;
+          }
+          // The draft drops an excerpt it already holds; the chip then points at the held one.
+          const store = useComposerDraftStore.getState();
+          store.addTerminalContexts(composerDraftTarget, [context], { appendReference: false });
+          const dedupKey = terminalContextDedupKey(context);
+          const held = store
+            .getComposerDraft(composerDraftTarget)
+            ?.terminalContexts.find((entry) => terminalContextDedupKey(entry) === dedupKey);
+          if (held) insertContextReferencesAtCaretStable([terminalContextReference(held)]);
+          return;
+        }
+        const snapshot = readComposerSnapshotStable();
         const insertion = insertInlineContextReference(
           snapshot.value,
           snapshot.expandedCursor,
@@ -4946,6 +4962,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
       insertComposerDraftTerminalContext,
       setComposerDraftReplyTo,
       insertComposerTextStable,
+      insertContextReferencesAtCaretStable,
+      requiresSelections,
       insertComposerTextAtEndStable,
       promptRef,
       composerImagesRef,

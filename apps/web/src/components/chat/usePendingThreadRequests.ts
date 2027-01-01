@@ -27,6 +27,8 @@ import {
   useComposerDraftStore,
 } from "../../composerDraftStore";
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { terminalContextReference } from "../../lib/composerContextRecords";
+import { collectInlineContextIds } from "@t3tools/client-runtime/composer-editor/inline-context-references";
 import {
   getUploadedAttachments,
   refreshExpiredAttachmentUploads,
@@ -240,6 +242,27 @@ function readPendingUserInputDraft(scope: PendingUserInputDraftScope) {
     )(useAttachmentUploadStore.getState()),
     selectQuestionPreparations(keys)(useQuestionAttachmentPreparation.getState()),
   );
+}
+
+/**
+ * Terminal excerpts of an answer live in the thread draft. Once it is sent, one that no draft
+ * text shows would leave the empty composer sendable.
+ */
+function discardAnsweredTerminalContexts(
+  target: ScopedThreadRef | DraftId,
+  answeredRequestKey: string,
+): void {
+  const store = useComposerDraftStore.getState();
+  const draft = store.getComposerDraft(target);
+  if (!draft || draft.terminalContexts.length === 0) return;
+  const openAnswers = Object.entries(usePendingUserInputAnswers.getState())
+    .filter(([key]) => key !== answeredRequestKey)
+    .flatMap(([, answers]) => Object.values(answers).map(({ customAnswer }) => customAnswer ?? ""));
+  const shown = new Set([draft.prompt, ...openAnswers].flatMap(collectInlineContextIds));
+  for (const context of draft.terminalContexts) {
+    if (shown.has(terminalContextReference(context).contextId)) continue;
+    store.removeTerminalContext(target, context.id);
+  }
 }
 
 function makePendingCustomAnswerSetter(input: {
@@ -514,6 +537,9 @@ export function usePendingThreadRequests(input: {
           activeThreadId,
           thrownErrorMessage(error, m) ?? m(msg("Failed to submit user input.")),
         );
+      }
+      if (result._tag === "Success") {
+        discardAnsweredTerminalContexts(composerDraftTarget, answerDraftKey);
       }
       return result;
     };
